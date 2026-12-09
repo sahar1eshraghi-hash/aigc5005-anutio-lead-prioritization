@@ -2,7 +2,13 @@
 
 ## Team
 
-AAAi Solutions- Capstone partner: Anutio.
+AAAi Solutions is working with capstone partner Anutio.
+
+- Sahar ([@sahar1eshraghi-hash](https://github.com/sahar1eshraghi-hash))
+- Vedant ([@vedantaxe](https://github.com/vedantaxe))
+- Joe ([@joeflaminio](https://github.com/joeflaminio))
+- Sonam ([@SonamTsheringHumber](https://github.com/SonamTsheringHumber))
+- Bibhash ([@bibhash2oct-gif](https://github.com/bibhash2oct-gif))
 
 ## Problem and user
 
