@@ -1,0 +1,15 @@
+{
+  "model": "pytorch_embedding_mlp",
+  "trained_as_of": "2018-04-01",
+  "train_rows": 4210,
+  "settings": {
+    "min_page_leads": 20,
+    "embed_dim": 4,
+    "hidden": 8,
+    "epochs": 300,
+    "learning_rate": 0.01,
+    "weight_decay": 0.001
+  },
+  "torch_version": "2.15.0+cpu",
+  "model_sha256": "ddba77ac7bcae97d9e741ecbe590ec068e47a9c842295972935d4380aaf09495"
+}
