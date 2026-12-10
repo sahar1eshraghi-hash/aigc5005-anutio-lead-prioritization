@@ -1,0 +1,6 @@
+numpy==2.4.6
+PyYAML==6.0.4
+torch==2.15.0
+scikit-learn==1.9.1
+joblib==1.6.0
+gradio==6.33.0
