@@ -11,27 +11,47 @@ python -m pytest
 
 Settings (seed, window, 20 spots per 100, May cut-off, PyTorch settings) live in `configs/base.yaml`.
 
-## First PyTorch practice run
+## Practice runs (never May)
 
 ```powershell
-python -B pytorch_model.py "C:\path\to\Olist-AIGC5005" --as-of 2018-04-01 --save registry\pytorch-v1
+python -B pytorch_model.py "C:\path\to\Olist-AIGC5005" --as-of 2018-04-01
 ```
 
 - Inputs: `origin`, `landing_page_id`, weekday of `first_contact_date`. No IDs, no closed-deal fields.
 - Trains only on leads whose 30-day window ended before `--as-of` (same rule as Sahar's baselines).
 - Landing pages with fewer than 20 eligible leads share one `<rare>` embedding; blank source is `<missing>`; literal `unknown` stays its own category.
-- Refuses any run that would touch May 2018.
+- Refuses any run that would touch May 2018. `--save` refuses a folder that already exists.
+- `registry/pytorch-v1` is the retrospective April practice model (PyTorch 56 vs source rule 43 signups in April). It is not the May model.
 - `pick_top` is a placeholder for batching. Once Vedant's practice split and scorer are merged, score through his code instead so every method uses the same batches and tie-breaker.
-- `TorchLeadModel.load(folder).score_one(date, origin, page)` scores one lead for Bibhash's app. A missing model raises `FileNotFoundError`; a bad date raises `ValueError`.
+
+## Model for the May decision
+
+```powershell
+python -B pytorch_model.py "C:\path\to\Olist-AIGC5005" --final-model --save registry\pytorch-may-decision
+```
+
+Learns only from leads whose full 30 days finished before May 1, 2018 (first contact on or before March 31).
+It does not score May; Vedant runs the single final test.
+
+`TorchLeadModel.load(folder).score_one(date, origin, page)` scores one lead for Bibhash's app. A missing model
+raises `FileNotFoundError`; a bad date raises `ValueError`.
 
 ## Error analysis (practice periods only, never May)
 
+Errors are judged against the actual review picks: a missed signup is a lead we skipped that signed up within
+30 days, and a false alarm is a lead we picked with no recorded signup within 30 days.
+
 ```python
-from error_analysis import worst_predictions, segment_table, write_csv
-worst = worst_predictions(scoring_rows, scores, n=10)        # 10 missed signups + 10 false alarms
+from error_analysis import segment_table, worst_predictions, write_csv
+
+worst = worst_predictions(scoring_rows, scores, picked, n=10)
 write_csv(segment_table(scoring_rows, picked, "origin"), Path("reports/errors_by_origin.csv"))
 ```
 
 ## Fresh-clone check (before submission)
 
-`powershell -ExecutionPolicy Bypass -File fresh_clone_check.ps1 -Branch main -DataDir "C:\path\to\Olist-AIGC5005"`
+Use a branch that exists on GitHub (`sahar-checkpoint` now; the final branch once the team merges):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File fresh_clone_check.ps1 -Branch sahar-checkpoint -DataDir "C:\path\to\Olist-AIGC5005"
+```
