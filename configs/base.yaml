@@ -16,3 +16,8 @@ pytorch:
 paths:
   registry: registry
   reports: reports
+
+app:
+  model_kind: sklearn                                  # sklearn or pytorch. MODEL_KIND overrides it.
+  model_version: artifacts/logreg_checkpoint_v1.pkl    # saved model the app loads. MODEL_VERSION overrides it.
+  average_signup_rate: 0.0693                          # 554 signups / 7,999 usable leads (DATA.md)
