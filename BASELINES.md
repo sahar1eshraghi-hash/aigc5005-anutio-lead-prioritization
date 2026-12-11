@@ -341,6 +341,3 @@ implementation, test design, debugging and documentation.
 The contributor executed the verification commands and
 
 reviewed the generated evaluation results.
-
-
-
