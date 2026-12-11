@@ -20,7 +20,7 @@ If a salesperson can review only 20 of every 100 incoming leads, can a model pic
 hold at least two more recorded 30-day signups than the best simple rule? We test this on
 public Olist marketing-funnel data, used as a stand-in for Anutio's own leads.
 
-- **Live app (Hugging Face Space):** SPACE-LINK
+- **Live app (Hugging Face Space):** S[PACE-LINK](https://huggingface.co/spaces/bibhashdas/anutio-lead-prioritization)
 - **Demonstration video:** VIDEO-LINK
 - **Documents:** [SCOPE.md](SCOPE.md) · [DATA.md](DATA.md) · [REPORT.md](REPORT.md) · [HANDOFF.md](HANDOFF.md)
 
