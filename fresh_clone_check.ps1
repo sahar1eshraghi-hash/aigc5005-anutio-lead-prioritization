@@ -19,11 +19,21 @@ conda env list | Select-String -SimpleMatch " $envName " | ForEach-Object { thro
 git clone --branch $Branch $Repo $work
 Set-Location $work
 conda env create -f environment.yml -n $envName --yes
-function Run($cmd) { Write-Host ">> $cmd"; conda run -n $envName --no-capture-output powershell -Command $cmd; if ($LASTEXITCODE) { throw "FAILED: $cmd" } }
-Run "python -B olist_checkpoint.py `"$DataDir`""      # expect 8,000 / 842 / 7,158 / 1 / 7,999 / 554
-Run "python -m ruff format --check ."
-Run "python -m ruff check ."
-Run "python -m pytest"
-Run "python -B pytorch_model.py `"$DataDir`" --as-of 2018-04-01"
+# Use the new environment's own python.exe directly. Starting a new PowerShell can run a
+# profile that switches back to (base), which is how base Python ended up running the tests.
+$py = (conda run -n $envName python -c "import sys; print(sys.executable)").Trim()
+if (-not (Test-Path $py)) { throw "Could not find python.exe for environment $envName" }
+Write-Host "Using $py"
+function Run([string[]]$PyArgs) {
+  Write-Host ">> python $($PyArgs -join ' ')"
+  & $py @PyArgs
+  if ($LASTEXITCODE) { throw "FAILED: python $($PyArgs -join ' ')" }
+}
+Run @("-c", "import sys, torch; print(sys.executable, 'torch', torch.__version__)")
+Run @("-B", "olist_checkpoint.py", $DataDir)      # expect 8,000 / 842 / 7,158 / 1 / 7,999 / 554
+Run @("-m", "ruff", "format", "--check", ".")
+Run @("-m", "ruff", "check", ".")
+Run @("-m", "pytest")
+Run @("-B", "pytorch_model.py", $DataDir, "--as-of", "2018-04-01")
 Write-Host "Fresh-clone check passed in $work using environment $envName"
 Write-Host "When finished, remove only this temporary environment with: conda env remove -n $envName --yes"
