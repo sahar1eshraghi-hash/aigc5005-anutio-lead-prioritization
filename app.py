@@ -110,14 +110,18 @@ def check_page(value: str | None) -> str:
 
 
 def check_model_file(model_file: Path, metadata_file: Path) -> None:
-    """Refuse a model file whose hash does not match the one saved when it was trained."""
-    if not metadata_file.exists():
-        raise AppError(f"No {metadata_file.name} next to {model_file}, so the model cannot be checked.")
-    expected = json.loads(metadata_file.read_text(encoding="utf-8")).get("model_sha256")
-    if not expected:
-        raise AppError(f"{metadata_file} has no model_sha256, so the model cannot be checked.")
+    """Check the model against the SHA-256 digest recorded for this version."""
+    try:
+        metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise AppError(f"Missing model metadata. Restore {metadata_file} to check {model_file}.") from None
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        raise AppError(f"Cannot read model metadata at {metadata_file}. Restore a valid JSON file.") from None
+    expected = metadata.get("model_sha256") if isinstance(metadata, dict) else None
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        raise AppError(f"{metadata_file} needs a valid 64-digit hexadecimal model_sha256.")
     actual = hashlib.sha256(model_file.read_bytes()).hexdigest()
-    if actual != expected:
+    if actual != expected.lower():
         raise AppError(f"{model_file} has changed since it was saved. Retrain it or restore the file.")
 
 
@@ -149,9 +153,10 @@ def load_scorer(kind: str, version: str) -> tuple[Scorer, str]:
                 f"No saved model file at {path}. Set MODEL_VERSION to the saved .pkl file, "
                 "for example artifacts/logreg_checkpoint_v1.pkl."
             )
-        metadata_file = path.with_name("metadata.json")
-        if metadata_file.exists():
-            check_model_file(path, metadata_file)
+        metadata_file = path.with_suffix(".metadata.json")
+        if not metadata_file.exists() and path.with_name("metadata.json").exists():
+            metadata_file = path.with_name("metadata.json")
+        check_model_file(path, metadata_file)
         # Only load pickle files that this project made itself.
         from logreg_model import load_saved_logreg, score_one_lead
 
@@ -184,7 +189,15 @@ def describe(chance: float, average: float) -> str:
     )
 
 
-def score_lead(scorer: Scorer, settings: AppSettings, date_text: str, source: str, page: str) -> str:
+def score_lead(
+    scorer: Scorer,
+    settings: AppSettings,
+    date_text: str,
+    source: str,
+    page: str,
+    *,
+    synthetic_demo: bool = False,
+) -> str:
     """Check the inputs, score the lead and return the text shown in the app."""
     try:
         contact = check_date(date_text)
@@ -195,6 +208,8 @@ def score_lead(scorer: Scorer, settings: AppSettings, date_text: str, source: st
             raise AppError("The model returned a value outside 0 to 1. Check the saved model.")
     except AppError as error:
         return f"Cannot score this lead: {error}"
+    if synthetic_demo:
+        return f"Demo ranking score: {chance:.3f} on a 0–1 scale. Higher scores rank first."
     return describe(chance, settings.average_signup_rate)
 
 
@@ -202,8 +217,8 @@ def build_app(scorer: Scorer, label: str, settings: AppSettings) -> gr.Blocks:
     with gr.Blocks() as demo:
         gr.Markdown(
             "# Which incoming leads should sales review first?\n"
-            "Enter what is known when a lead first makes contact. The app returns the chance "
-            "of a recorded signup within 30 days. Practice data: Olist marketing funnel "
+            "Enter what is known when a lead first makes contact to see its review priority. "
+            "Practice data: Olist marketing funnel "
             "(CC BY-NC-SA 4.0), used as a public stand-in for Anutio's leads."
         )
         note = model_note(label)
@@ -222,7 +237,7 @@ def build_app(scorer: Scorer, label: str, settings: AppSettings) -> gr.Blocks:
         gr.Markdown(f"Model in use: {label}")
 
         def predict(date_text: str, source: str, page: str) -> str:
-            return score_lead(scorer, settings, date_text, source, page)
+            return score_lead(scorer, settings, date_text, source, page, synthetic_demo=bool(note))
 
         button.click(predict, inputs=[date_box, source_box, page_box], outputs=result)
     return demo

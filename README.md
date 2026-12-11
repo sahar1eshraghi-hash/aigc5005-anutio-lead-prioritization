@@ -101,7 +101,8 @@ Open the address it prints (http://127.0.0.1:7860). The start line names the mod
 
 **Model in use now:** Joe's checkpoint logistic regression,
 `artifacts/logreg_checkpoint_v1.pkl`. It was trained on synthetic (made-up) leads, so the app
-shows a "Demo model" note and its scores only show how the app works. The team switches to the
+shows a "Demo model" note and a ranking score on a 0–1 scale. The Olist average is omitted
+for synthetic demo scores. The team switches to the
 chosen model before the deadline.
 
 The app reads its settings from the `app:` section of `configs/base.yaml`. Two environment
@@ -127,7 +128,10 @@ New variable**, then restart the Space.
 
 The app checks the date (YYYY-MM-DD), the lead source (from the list) and the landing page
 ID (32 letters and numbers, or blank). Bad input gets a plain message, not an error. A missing
-or changed model file stops the app at start with a one-line message.
+or changed model file stops the app at start with a one-line message. Each model version
+needs a recorded SHA-256 checksum. Keep `<model-name>.metadata.json` beside a scikit-learn
+pickle, or use `metadata.json` in a dedicated version folder. PyTorch uses `metadata.json`
+beside `model.pt`. Set `model_sha256` to the digest of the file saved for that version.
 
 ## Repository layout
 

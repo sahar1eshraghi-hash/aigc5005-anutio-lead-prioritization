@@ -90,6 +90,12 @@ def test_good_input_gives_chance_and_comparison():
     assert "14.0%" in text and "2.0 times the average" in text
 
 
+def test_synthetic_demo_only_shows_a_ranking_score():
+    text = score_lead(fake_scorer, SETTINGS, *EXAMPLE, synthetic_demo=True)
+    assert "Demo ranking score: 0.140" in text
+    assert all(word not in text.lower() for word in ("%", "chance", "average"))
+
+
 def test_score_outside_0_to_1_is_refused():
     text = score_lead(lambda *_: 1.7, SETTINGS, *EXAMPLE)
     assert text.startswith("Cannot score this lead:")
@@ -148,6 +154,34 @@ def test_changed_model_file_is_refused(tmp_path):
         stream.write(b"changed")
     with pytest.raises(AppError, match="has changed"):
         load_scorer("pytorch", str(folder))
+
+
+@pytest.mark.parametrize("kind", ["sklearn", "pytorch"])
+@pytest.mark.parametrize(
+    ("metadata", "message"),
+    [
+        (None, "Missing model metadata"),
+        (b"{", "Cannot read model metadata"),
+        (b"\xff", "Cannot read model metadata"),
+        (b"[]", "valid 64-digit"),
+        (b'{"model_sha256":"123"}', "valid 64-digit"),
+    ],
+)
+def test_unusable_metadata_gives_clear_startup_error(tmp_path, kind, metadata, message):
+    model = tmp_path / ("model.pkl" if kind == "sklearn" else "model.pt")
+    model.write_bytes(b"test file")
+    if metadata is not None:
+        (tmp_path / "metadata.json").write_bytes(metadata)
+    with pytest.raises(AppError, match=message):
+        load_scorer(kind, str(tmp_path))
+
+
+def test_sklearn_rejects_changed_file_before_loading(tmp_path):
+    model = tmp_path / "example.pkl"
+    model.write_bytes(b"changed")
+    model.with_suffix(".metadata.json").write_text('{"model_sha256":"' + "0" * 64 + '"}', encoding="utf-8")
+    with pytest.raises(AppError, match="has changed"):
+        load_scorer("sklearn", str(model))
 
 
 def test_saved_pytorch_model_scores_the_example_between_0_and_1():
