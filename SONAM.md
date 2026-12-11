@@ -50,8 +50,9 @@ write_csv(segment_table(scoring_rows, picked, "origin"), Path("reports/errors_by
 
 ## Fresh-clone check (before submission)
 
-Use a branch that exists on GitHub (`sahar-checkpoint` now; the final branch once the team merges):
+Use a branch that exists on GitHub and has the environment files: `sonam-pytorch` before the merge, the team's
+final branch after it. Each run creates its own uniquely named Conda environment and never removes an existing one.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File fresh_clone_check.ps1 -Branch sahar-checkpoint -DataDir "C:\path\to\Olist-AIGC5005"
+powershell -ExecutionPolicy Bypass -File fresh_clone_check.ps1 -Branch sonam-pytorch -DataDir "C:\path\to\Olist-AIGC5005"
 ```
