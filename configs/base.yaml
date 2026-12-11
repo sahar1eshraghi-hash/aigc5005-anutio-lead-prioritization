@@ -1,0 +1,18 @@
+# Shared settings. Change values here, not in the code.
+seed: 5005
+window_days: 30           # must match olist_checkpoint.WINDOW_DAYS
+review_spots: 20          # picks per batch
+batch_size: 100           # incoming leads per batch
+final_test_start: "2018-05-01"   # May is reserved for Vedant's single final run
+
+pytorch:
+  min_page_leads: 20      # rarer landing pages share one "<rare>" embedding
+  embed_dim: 4
+  hidden: 8
+  epochs: 300
+  learning_rate: 0.01
+  weight_decay: 0.001
+
+paths:
+  registry: registry
+  reports: reports

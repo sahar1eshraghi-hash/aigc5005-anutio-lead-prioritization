@@ -7,3 +7,17 @@ We matched **8,000 incoming leads** to **842 recorded deals** by lead ID. One de
 At first contact, we can use the lead’s source, landing page and contact date. Some pages have very little history: **247 of 495 landing pages appeared only once**. To avoid giving a page a perfect score based on a single signup, our simple rules use the overall historical signup rate until a source or page has at least **20 earlier leads** whose 30-day window has finished.
 
 **Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
+
+## Technical risks that remain
+
+| Risk | Evidence | Likelihood and impact | What we would do in the first three weeks of the capstone |
+|---|---|---|---|
+| We could miss prospects that qualify later. | Olist recorded 287 signups after day 30. Another 7,158 leads had no matching deal, and their last follow-up dates are unknown. | Late signups occurred in Olist. The impact at Anutio could be high if its sales cycle is longer. | Ask for dated outcomes and last follow-up dates. Agree on a window with the sales team and check which leads were observed for that long. |
+| A source or landing page could look promising by chance. | Of 495 Olist landing pages, 247 appeared only once. | Sparse pages were common. A lucky signup could push a weak lead into a limited review spot. | Count the earlier leads behind each rate. Use the overall rate from Anutio’s eligible history when a group has fewer than 20 leads. Check how often Anutio would need it. |
+| Success on Olist may not carry over to Anutio. | Olist records marketplace signups from merchants who already requested contact. Anutio wants to identify qualified prospects across several types of organizations. | The difference in populations is known. Its effect on ranking is untested and could be large. | Ask a sales rep to show examples of qualified prospects and where that decision was recorded. Test the ranking on an approved Anutio sample before relying on it. |
+
+## Plan for the capstone
+
+1. **Week 1 — Define a useful sales outcome.** Agree with Anutio on what makes an organization qualified, when a rep records that decision, how many leads the team can review each week, and what improvement would justify using a model.
+2. **Week 2 — Check the data.** Request an approved, de-identified sample with a lead ID, first-contact date, fields available at that moment, qualification outcome and date, and last follow-up date. Check whether the team can reconstruct what it knew when each lead arrived. Keep sponsor records in the agreed private location.
+3. **Week 3 — Test a ranked review list.** If the records support a reliable label, build a list for one review batch. Use older leads to set the rule and model, then compare them on newer leads with the same review budget. Count how many qualified prospects each captures. If gains repeat and meet Anutio’s agreed target, propose a small pilot with a rep. If the rule performs just as well, use the rule. If outcomes cannot be measured reliably, improve tracking before testing again.
