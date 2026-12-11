@@ -8,7 +8,16 @@ import pytest
 
 from error_analysis import segment_table, worst_predictions
 from olist_checkpoint import Lead
-from pytorch_model import RARE, TorchLeadModel, Vocab, eligible_history, load_config, pick_top, train
+from pytorch_model import (
+    RARE,
+    TorchLeadModel,
+    Vocab,
+    eligible_history,
+    load_config,
+    pick_top,
+    train,
+    train_final_model,
+)
 
 CONFIG = load_config(Path(__file__).parent / "configs" / "base.yaml")
 CONFIG["pytorch"]["epochs"] = 150  # keep tests fast
@@ -110,12 +119,42 @@ def test_review_budget(n_rows, expected):
     assert len(pick_top(rows, scores, 20, 100)) == expected
 
 
-def test_worst_predictions_hide_ids(model):
+def test_errors_use_actual_picks(model):
     rows = synthetic(200, seed=7)
-    worst = worst_predictions(rows, model.score_many(rows), n=10)
-    assert len(worst["missed_signups"]) == 10 and len(worst["false_alarms"]) == 10
-    assert all("mql_id" not in row for row in worst["false_alarms"])
-    assert all(row["signup_30d"] == 1 for row in worst["missed_signups"])
+    scores = model.score_many(rows)
+    picked = pick_top(rows, scores, 20, 100)
+    worst = worst_predictions(rows, scores, picked, n=10)
+    # A missed signup is a winner we skipped; a false alarm is a pick with no signup.
+    assert worst["missed_signups"] and worst["false_alarms"]
+    assert all(r["signup_30d"] == 1 and not r["picked"] for r in worst["missed_signups"])
+    assert all(r["signup_30d"] == 0 and r["picked"] for r in worst["false_alarms"])
+    assert all("mql_id" not in r for r in worst["missed_signups"] + worst["false_alarms"])
+
+
+def test_errors_empty_when_every_winner_picked():
+    rows = [Lead("a", AS_OF, "p", "social", 1), Lead("b", AS_OF, "p", "social", 1)]
+    worst = worst_predictions(rows, {"a": 0.9, "b": 0.8}, picked={"a", "b"})
+    assert worst == {"missed_signups": [], "false_alarms": []}
+
+
+@pytest.mark.parametrize(
+    ("contact", "used"),
+    [
+        (date(2018, 3, 30), True),
+        (date(2018, 3, 31), True),  # day 30 is Apr 30, finished before May 1
+        (date(2018, 4, 1), False),  # day 30 is May 1 itself, not yet finished
+        (date(2018, 4, 30), False),
+        (date(2018, 5, 2), False),  # May leads are the final test
+    ],
+)
+def test_may_model_cutoff(contact, used):
+    base = synthetic()
+    probe = Lead("probe", contact, "probe-page", "probe-source", 1)
+    model = train_final_model([*base, probe], CONFIG)
+    expected = len(eligible_history(base, date(2018, 5, 1), 30)) + int(used)
+    assert model.trained_as_of == "2018-05-01"
+    assert model.train_rows == expected
+    assert ("probe-source" in model.vocab.origins) is used
 
 
 def test_segment_table_adds_up(model):

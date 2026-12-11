@@ -175,6 +175,14 @@ def train(history: list[Lead], as_of: date, config: dict) -> TorchLeadModel:
     return TorchLeadModel(vocab, net, dict(s), as_of.isoformat(), len(rows))
 
 
+def train_final_model(leads: list[Lead], config: dict) -> TorchLeadModel:
+    """Model for the May decision: learns only from leads whose full 30-day window finished
+    before the final-test start (May 1, 2018), so it uses nothing a team could not know then."""
+    final_start = date.fromisoformat(config["final_test_start"])
+    history = [r for r in leads if r.first_contact_date < final_start]
+    return train(history, final_start, config)
+
+
 def pick_top(rows: list[Lead], scores: dict[str, float], spots: int, batch_size: int) -> set[str]:
     """Placeholder batching until Vedant's shared scorer is merged: chronological batches of
     `batch_size`, highest scores first, ties broken by mql_id."""
@@ -189,16 +197,36 @@ def pick_top(rows: list[Lead], scores: dict[str, float], spots: int, batch_size:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="First PyTorch practice run (never on May 2018).")
+    parser = argparse.ArgumentParser(description="PyTorch practice run, or the model for the May decision.")
     parser.add_argument("data_folder", type=Path)
-    parser.add_argument("--as-of", required=True, help="Scoring start, e.g. 2018-04-01")
-    parser.add_argument("--save", type=Path, help="New registry folder for this model version")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--as-of", help="Practice: score the month starting here, e.g. 2018-04-01")
+    mode.add_argument(
+        "--final-model",
+        action="store_true",
+        help="Train on leads whose 30 days finished before May 1 and save it. Never scores May.",
+    )
+    parser.add_argument("--save", type=Path, help="New registry folder (never an existing one)")
     args = parser.parse_args()
 
+    if args.save and args.save.exists():
+        raise SystemExit(f"{args.save} already exists. Choose a new version folder.")
+    if args.final_model and not args.save:
+        raise SystemExit("--final-model needs --save with a new folder, e.g. registry/pytorch-may-decision")
+
     config = load_config()
+    leads, _ = load_leads(args.data_folder)
+
+    if args.final_model:
+        model = train_final_model(leads, config)
+        print(
+            f"trained on {model.train_rows} leads with 30-day windows finished before {model.trained_as_of}"
+        )
+        print(f"saved {model.save(args.save)}")
+        return
+
     as_of = date.fromisoformat(args.as_of)
     final_start = date.fromisoformat(config["final_test_start"])
-    leads, _ = load_leads(args.data_folder)
     period_end = date(as_of.year + as_of.month // 12, as_of.month % 12 + 1, 1)
     if period_end > final_start:
         raise SystemExit("This practice run would touch the reserved May 2018 leads.")
