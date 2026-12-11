@@ -13,8 +13,13 @@ from pathlib import Path
 from olist_checkpoint import Lead
 
 
-def worst_predictions(rows: list[Lead], scores: dict[str, float], n: int = 10) -> dict[str, list[dict]]:
-    """Missed signups (label 1, lowest scores) and false alarms (label 0, highest scores).
+def worst_predictions(
+    rows: list[Lead], scores: dict[str, float], picked: set[str], n: int = 10
+) -> dict[str, list[dict]]:
+    """Errors judged against the actual review picks.
+
+    missed_signups: leads NOT picked that had a recorded signup within 30 days (lowest scores first).
+    false_alarms: leads picked that had no recorded signup within 30 days (highest scores first).
     Lead IDs are left out so the output can go into the report."""
 
     def view(r: Lead) -> dict:
@@ -23,14 +28,17 @@ def worst_predictions(rows: list[Lead], scores: dict[str, float], n: int = 10) -
             "origin": r.origin or "<missing>",
             "landing_page_id": r.landing_page_id[:8],  # short prefix only
             "score": round(scores[r.mql_id], 4),
+            "picked": r.mql_id in picked,
             "signup_30d": r.signup_30d,
         }
 
-    positives = sorted((r for r in rows if r.signup_30d), key=lambda r: (scores[r.mql_id], r.mql_id))
-    negatives = sorted((r for r in rows if not r.signup_30d), key=lambda r: (-scores[r.mql_id], r.mql_id))
+    missed = [r for r in rows if r.signup_30d and r.mql_id not in picked]
+    alarms = [r for r in rows if not r.signup_30d and r.mql_id in picked]
+    missed.sort(key=lambda r: (scores[r.mql_id], r.mql_id))
+    alarms.sort(key=lambda r: (-scores[r.mql_id], r.mql_id))
     return {
-        "missed_signups": [view(r) for r in positives[:n]],
-        "false_alarms": [view(r) for r in negatives[:n]],
+        "missed_signups": [view(r) for r in missed[:n]],
+        "false_alarms": [view(r) for r in alarms[:n]],
     }
 
 
