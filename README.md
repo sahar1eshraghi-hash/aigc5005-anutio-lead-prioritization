@@ -1,161 +1,239 @@
----
-title: Anutio Lead Prioritization
-emoji: 📇
-colorFrom: blue
-colorTo: green
-sdk: gradio
-sdk_version: 6.33.0
-python_version: "3.11"
-app_file: app.py
-pinned: false
-license: cc-by-nc-sa-4.0
-short_description: Which incoming leads should sales review first?
----
+# Lakeshore Bike Demand: the same model in PyTorch and Keras
 
-# Which incoming leads should sales review first?
+## What it does
 
-AIGC 5005 Final Project: a capstone feasibility prototype for Anutio, by AAAi Solutions.
+Predicts how many bikes will be rented from a Lakeshore Bike Share station in the
+coming hour, from the hour of the day, the weather, whether it is a weekend and the
+type of station. A small neural network, trained with a loop written by hand in
+PyTorch (Lab 07), is compared with two simple baselines on the same rows.
 
-If a salesperson can review only 20 of every 100 incoming leads, can a model pick 20 that
-hold at least two more recorded 30-day signups than the best simple rule? We test this on
-public Olist marketing-funnel data, used as a stand-in for Anutio's own leads.
+In Lab 08 the same network is built a second time in Keras. The two versions are
+checked to compute the same function, trained with the same rows and settings on
+three seeds, and compared. The written comparison and the framework recommendation
+are in [COMPARISON.md](COMPARISON.md).
 
-- **Live app (Hugging Face Space):** S[PACE-LINK](https://huggingface.co/spaces/bibhashdas/anutio-lead-prioritization)
-- **Demonstration video:** VIDEO-LINK
-- **Documents:** [SCOPE.md](SCOPE.md) · [DATA.md](DATA.md) · [REPORT.md](REPORT.md) · [HANDOFF.md](HANDOFF.md)
-
-## Team
-
-| Member | GitHub | Parts owned |
-|---|---|---|
-| Sahar | [@sahar1eshraghi-hash](https://github.com/sahar1eshraghi-hash) | Scope, data loader and 30-day label, source and landing-page rules, data card, report |
-| Vedant | [@vedantaxe](https://github.com/vedantaxe) | Practice periods and May hold-out, scoring every method on the same leads, results table, final May test |
-| Joe | [@joeflaminio](https://github.com/joeflaminio) | Logistic regression and decision tree, saving the chosen model version |
-| Sonam | [@SonamTsheringHumber](https://github.com/SonamTsheringHumber) | Shared environment and settings, PyTorch model, error analysis, fresh-clone check |
-| Bibhash | [@bibhash2oct-gif](https://github.com/bibhash2oct-gif) | Gradio app, input checks, Hugging Face Space, README |
-
-## 1. Install
-
-You need [conda](https://docs.conda.io/) and Git. From a terminal:
+## How to run it
 
 ```bash
-git clone https://github.com/sahar1eshraghi-hash/aigc5005-anutio-lead-prioritization.git
-cd aigc5005-anutio-lead-prioritization
 conda env create -f environment.yml
-conda activate aigc5005-leads
-```
-
-## 2. Get the data (one manual step)
-
-The data is not stored in this repository.
-
-1. Sign in to Kaggle and open the
-   [Marketing Funnel by Olist](https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist) page.
-2. Click **Download** and unzip it into a folder **outside** this repository,
-   for example `~/Downloads/Olist-AIGC5005` (Mac) or `C:\Users\you\Downloads\Olist-AIGC5005` (Windows).
-3. Check that the folder holds `olist_marketing_qualified_leads_dataset.csv` and
-   `olist_closed_deals_dataset.csv`.
-4. Check the counts:
-
-```bash
-python -B olist_checkpoint.py ~/Downloads/Olist-AIGC5005
-```
-
-Expected: 8,000 intake leads, 842 matched deals, 7,158 unmatched, 1 excluded, 7,999 usable
-leads and 554 recorded signups within 30 days.
-
-## 3. Run the checks
-
-```bash
+conda activate lab08-same-model-twice
+python train.py          # PyTorch: main run and three experiments
+python train_keras.py    # Keras: the main run
+python compare.py        # both frameworks, three seeds (six models)
 python -m ruff format --check .
 python -m ruff check .
 python -m pytest
 ```
 
-## 4. Train and compare
+- Each script takes less than a minute on my MacBook.
+- `python train.py` recreates `history.csv`,
+  `learning_curves.png`, `experiments.csv`, `metrics.json` and the three
+  `curves_*.png` files in `reports/`.
+- `python train_keras.py` recreates `history_keras.csv`,
+  `learning_curves_keras.png` and `metrics_keras.json`.
+- `python compare.py` trains six models and recreates `comparison.csv` and
+  `equivalence.json`.
+- `python keras_model.py` prints the Keras network and a quick equivalence check.
+- `python explore.py` redraws the data plot `reports/rentals_by_hour.png`.
+- `train_keras.py` saves the best Keras model to `models/bike_net_keras.keras`.
+  It is a binary file (about 81 KB) that every run recreates, so `models/` is in
+  `.gitignore` and the checkpoint is **not** committed.
+- TensorFlow prints a few start-up messages. They are normal. Run
+  `export TF_CPP_MIN_LOG_LEVEL=2` first to hide most of them.
 
-All settings (seed, 30-day window, 20 review spots per 100 leads, May hold-out, model
-settings) are in [configs/base.yaml](configs/base.yaml).
+## Data and split
 
-```bash
-# PyTorch practice run (never touches May 2018)
-python -B pytorch_model.py ~/Downloads/Olist-AIGC5005 --as-of 2018-04-01
+- 6,000 station-hours from `bikes_data.py` (seed 2026), given and unchanged.
+- The rows are split once, before any preparation: 60% training (3,600 rows), 20%
+  validation (1,200) and 20% test (1,200), with `random_state=42`.
+- Hour, temperature, rain, wind and weekend are standardized, and station type is
+  one-hot encoded, giving 8 features per row.
+- The scaler and the encoder are fitted on the training rows only, then applied to
+  the validation and test rows. Fitting them on all rows would leak information
+  from the validation and test rows into training.
+- The validation rows choose the settings and the best epoch. The test rows are
+  scored once, at the end.
+- Keras uses exactly the same prepared rows: `keras_arrays()` in `train_keras.py`
+  hands Keras the NumPy arrays behind the PyTorch tensors. Nothing is prepared a
+  second time.
 
-# PyTorch model for the May decision (learns only from leads whose 30 days ended before May 1)
-python -B pytorch_model.py ~/Downloads/Olist-AIGC5005 --final-model --save registry/pytorch-may-decision
+## Model and training
 
-# Logistic regression (Joe)
-python -B logreg_model.py ~/Downloads/Olist-AIGC5005 --out artifacts/logreg_checkpoint_v2.pkl
-```
+- `BikeNet`: Linear(8, 64), ReLU, Linear(64, 64), ReLU, Linear(64, 1). 4,801
+  parameters. There is no activation at the end, because the target is a count,
+  not a probability.
+- Loss: mean squared error (`nn.MSELoss`). The mean absolute error (MAE) is
+  reported in rentals.
+- Optimizer: Adam with a learning rate of 0.003. Batches of 64 rows. Only the
+  training batches are shuffled.
+- 150 epochs. The validation loss is measured after every epoch, and the weights
+  from the epoch with the lowest validation loss are put back at the end.
+- Seeds: `torch.manual_seed(42)` before each network is built, and a
+  `torch.Generator` seeded with 42 for the training loader. Running
+  `python train.py` twice gives identical numbers on the same computer.
 
-VEDANT-AND-JOE: add the commands for the decision tree, scoring every method on the practice
-periods, and the single May test.
+## Results
 
-## 5. Start the app
-
-```bash
-python app.py
-```
-
-Open the address it prints (http://127.0.0.1:7860). The start line names the model in use.
-
-**Model in use now:** Joe's checkpoint logistic regression,
-`artifacts/logreg_checkpoint_v1.pkl`. It was trained on synthetic (made-up) leads, so the app
-shows a "Demo model" note and a ranking score on a 0–1 scale. The Olist average is omitted
-for synthetic demo scores. The team switches to the
-chosen model before the deadline.
-
-The app reads its settings from the `app:` section of `configs/base.yaml`. Two environment
-variables override them, so the team can switch models without changing code:
-
-| Variable | Meaning | Example |
+| Model | Validation MAE (rentals) | Test MAE (rentals) |
 |---|---|---|
-| `MODEL_KIND` | `sklearn` or `pytorch` | `pytorch` |
-| `MODEL_VERSION` | Saved model the app loads | `registry/pytorch-v1` |
+| Predict the training mean | 10.15 | 9.65 |
+| Linear regression | 9.32 | 8.57 |
+| Neural network, PyTorch (best epoch 142) | 2.59 | 2.50 |
+| Neural network, Keras (best epoch 108) | 2.87 | 2.67 |
 
-```bash
-# Mac or Linux
-MODEL_KIND=pytorch MODEL_VERSION=registry/pytorch-v1 python app.py
-```
+The linear model is barely better than predicting the mean. The plot of rentals
+against the hour shows why: on weekdays rentals peak around 8 am and again around
+5 to 6 pm, with a dip in between, while weekends peak in the early afternoon. A
+straight line in the hour can only rise or fall across the day, so it cannot follow
+two peaks, and it cannot let the effect of the hour change with the weekend or the
+station type. The network can bend, so it learns these shapes.
 
-```powershell
-# Windows PowerShell
-$env:MODEL_KIND = "pytorch"; $env:MODEL_VERSION = "registry/pytorch-v1"; python app.py
-```
+![Rentals by hour](reports/rentals_by_hour.png)
 
-On the Hugging Face Space, set the same two names under **Settings → Variables and secrets →
-New variable**, then restart the Space.
+![Learning curves of the main run](reports/learning_curves.png)
 
-The app checks the date (YYYY-MM-DD), the lead source (from the list) and the landing page
-ID (32 letters and numbers, or blank). Bad input gets a plain message, not an error. A missing
-or changed model file stops the app at start with a one-line message. Each model version
-needs a recorded SHA-256 checksum. Keep `<model-name>.metadata.json` beside a scikit-learn
-pickle, or use `metadata.json` in a dedicated version folder. PyTorch uses `metadata.json`
-beside `model.pt`. Set `model_sha256` to the digest of the file saved for that version.
+Both losses fall steeply for about the first 50 epochs. After that the validation
+loss moves between about 15 and 18 while the training loss creeps down to about 9,
+so the network has started to fit noise in the training rows. The lowest
+validation loss is at epoch 142, and those are the weights kept. The test MAE
+(2.50) is close to the validation MAE (2.59), so the validation rows gave a fair
+picture. The counts are random, so even a perfect model makes errors: for counts
+like these the squared error cannot fall much below the average count, about 10.6.
 
-## Repository layout
+## Experiments
 
-| Path | What it holds |
-|---|---|
-| `app.py` | Gradio app (Bibhash) |
-| `olist_checkpoint.py` | Data loader, 30-day label, source and landing-page rules (Sahar) |
-| `logreg_model.py`, `artifacts/` | Logistic regression and its saved checkpoint (Joe) |
-| `pytorch_model.py`, `error_analysis.py` | PyTorch model and error analysis (Sonam) |
-| `configs/base.yaml` | All settings |
-| `registry/` | Saved model versions with metadata and file hashes |
-| `reports/` | Results tables and the final test |
-| `test_*.py` | Tests |
-| `environment.yml`, `requirements*.txt`, `pyproject.toml` | Environment, pinned packages, ruff and pytest settings |
+Each run changes one setting from the main run. Everything else, including the
+seed and the rows, stays the same.
 
-## Data licence and credit
+| Run | Change | Best epoch | Best val MAE | Final train loss | Final val loss |
+|---|---|---|---|---|---|
+| main | none | 142 | 2.592 | 9.178 | 16.135 |
+| lr_too_small | lr=1e-05 | 150 | 9.216 | 192.769 | 225.327 |
+| lr_too_large | lr=0.3 | 149 | 3.634 | 26.946 | 38.123 |
+| very_wide | hidden=512 | 43 | 2.613 | 6.298 | 20.255 |
 
-Olist published the data under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). We credit Olist, use it
-for this noncommercial course project, and share adapted data under the same licence. No
-Anutio data, internal documents or credentials are in this repository or the Space.
+"Best val MAE" is the validation MAE of the weights kept, from the best epoch.
 
-## AI assistance
+- **main: fine.** Both curves fall together and flatten, and the gap stays modest.
+- **lr_too_small: underfitting.** Both losses are still high and still falling
+  slowly at epoch 150, and the best epoch is the last one. The network has hardly
+  started learning, and its MAE (9.2) is no better than linear regression.
+- **lr_too_large: unstable.** The loss drops quickly at first, then jumps up and
+  down every few epochs instead of settling, because each step overshoots. It ends
+  clearly worse than the main run.
+- **very_wide: overfitting.** 512 units per layer means about 268,000 parameters
+  for 3,600 rows. The training loss keeps falling to about 6, but the validation
+  loss is lowest at epoch 43 and then drifts up to about 20. The extra width
+  memorizes the training rows instead of learning more about demand.
 
-OpenAI Codex helped draft the data loader, rules, tests and handoff. Claude (Anthropic)
-helped suggest datasets and draft `app.py`, `test_app.py` and this README. Each owner
-reviewed their part and can explain it.
+![lr_too_small](reports/curves_lr_too_small.png)
+
+![lr_too_large](reports/curves_lr_too_large.png)
+
+![very_wide](reports/curves_very_wide.png)
+
+## The Keras version
+
+**What I built.** `keras_model.py` builds the same network with
+`keras.Sequential`: Dense(64, ReLU), Dense(64, ReLU), Dense(1) with no activation.
+The hidden size and the number of hidden layers are arguments, like in `BikeNet`.
+The parameter count is the same as PyTorch's (4,801 for the main run), and a test
+checks this for four different sizes. `train_keras.py` trains it with `compile`
+and `fit`.
+
+**The same settings.**
+
+| Setting | PyTorch (`train.py`) | Keras (`train_keras.py`) |
+|---|---|---|
+| Rows | `make_splits(42)` | the same arrays, from `keras_arrays()` |
+| Loss | `nn.MSELoss()` | `"mse"` |
+| Optimizer | Adam, lr 0.003, eps 1e-8 | Adam, lr 0.003, epsilon set to 1e-8 (Keras default is 1e-7) |
+| Batch size, epochs | 64, 150 | 64, 150 |
+| Seed | `torch.manual_seed(42)` | `keras.utils.set_random_seed(42)` |
+| Best epoch | kept by hand in `train()` | `EarlyStopping(patience=150, restore_best_weights=True)` |
+| Saved model | none | `ModelCheckpoint(save_best_only=True)` |
+| Logged every epoch | train loss, val loss, val MAE | the same, in `history_keras.csv` |
+
+The patience equals the number of epochs, so EarlyStopping never stops early and
+both versions train for 150 epochs. Three things cannot be made identical: the
+starting weights (Keras uses Glorot uniform weights and zero biases, PyTorch its
+own scheme), the order in which each framework shuffles the batches, and a small
+detail in where each Adam adds its epsilon. So the seeds make each framework
+repeatable, not identical to the other.
+
+**The equivalence check.** `copy_torch_into_keras()` copies every PyTorch Linear
+layer into the matching Keras Dense layer. PyTorch stores a weight as (outputs,
+inputs) and Keras stores a kernel as (inputs, outputs), so each weight is
+transposed. With the same weights, the largest gap between the two networks'
+predictions on the 1,200 validation rows is 8.9e-08 rentals for an untrained
+network and 3.1e-05 rentals for the trained PyTorch main run, inside the
+stated tolerance of 1e-04 (`reports/equivalence.json`). The two versions are the
+same function.
+
+![Learning curves of the Keras main run](reports/learning_curves_keras.png)
+
+**Results over three seeds** (`reports/comparison.csv`). Each final model was
+scored on the test rows once. Times are for one 150-epoch run on my MacBook's CPU
+and change a little on every run; every other number repeats exactly. The
+seed-42 rows are the same runs as `train.py` and `train_keras.py`.
+
+| Framework | Seed | Best epoch | Val MAE | Test MAE | Seconds |
+|---|---|---|---|---|---|
+| PyTorch | 42 | 142 | 2.592 | 2.501 | 2.5 |
+| Keras | 42 | 108 | 2.870 | 2.665 | 4.7 |
+| PyTorch | 1 | 123 | 2.559 | 2.532 | 2.2 |
+| Keras | 1 | 106 | 2.692 | 2.608 | 4.7 |
+| PyTorch | 2 | 143 | 2.652 | 2.522 | 2.1 |
+| Keras | 2 | 139 | 2.794 | 2.653 | 4.7 |
+| **PyTorch, mean** | | | **2.601** | **2.518** | **2.3** |
+| **Keras, mean** | | | **2.785** | **2.642** | **4.7** |
+
+Both frameworks land far below the baselines (test MAE 8.57 for linear
+regression). PyTorch was a little more accurate on all three seeds, by about 0.12
+rentals on the test rows, and about twice as fast on this small network. What
+this means for the team, and which framework I recommend, is in
+[COMPARISON.md](COMPARISON.md).
+
+## Tests
+
+`python -m pytest` runs 30 tests: the 13 from Lab 07 and 17 new ones in
+`tests/test_keras.py`.
+
+- **Lab 07 (PyTorch):** the split adds up and does not overlap, the scaler is
+  fitted on training rows only, the loader shuffles repeatably, the network
+  returns one value per row, one step changes every layer, the network can
+  memorize a small batch, `zero_grad` and `step` run once per batch, validation
+  leaves the weights alone, and the best weights are put back.
+- **Keras network:** one value per row; the same parameter count as PyTorch for
+  four sizes (the parametrized test).
+- **Weight copy:** after the copy both networks predict the same values, including
+  a size with square kernels where a forgotten transpose would not fail on shape;
+  and a copy that reshapes instead of transposing is caught.
+- **Same rows:** the arrays given to Keras equal the tensors given to PyTorch.
+- **Training:** the Keras network memorizes one small batch; a saved and
+  reloaded model predicts the same; the best weights are restored and the
+  checkpoint holds the best epoch (using validation rows whose loss can only
+  rise, so the best epoch is not the last); every epoch is logged; the same seed
+  repeats a short run and another seed does not.
+- **Comparison:** predictions of shape (N, 1) are flattened before the MAE;
+  `compare()` trains both frameworks on every seed and returns the right columns.
+
+pytest also prints a few `DeprecationWarning` lines from inside Keras when it
+loads a saved model. They come from the library, not from this code, and the
+tests pass.
+
+## Limitations
+
+- The data are invented by `bikes_data.py`. They represent no real city, station
+  or riders, so the results show how the method works, not how real stations
+  behave.
+- The model only sees the hour, the weather, the weekend flag and the station type.
+  It cannot see holidays, events, road closures, station capacity, how many bikes
+  are docked, or what happened in the previous hour.
+- It predicts an average. Real counts vary around it, by about 2.5 bikes on
+  average, so it should be one input to planning crews, not an exact count.
+- It has not been tested on another season, year or city, and it should not be
+  used for decisions about individual riders or for anything safety-critical.
+- The framework comparison uses one small network, three seeds and one MacBook's
+  CPU. The times would change on another computer or with a larger model, and
+  three seeds cannot show whether a gap of about 0.1 rentals is real.
