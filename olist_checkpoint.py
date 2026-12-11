@@ -7,7 +7,6 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-
 WINDOW_DAYS = 30
 MIN_GROUP_LEADS = 20
 LEADS_FILE = "olist_marketing_qualified_leads_dataset.csv"
@@ -105,11 +104,7 @@ def _historical_rule(practice_rows: list[Lead], as_of: date, field: str) -> Sour
 
     if not eligible_count:
         raise ValueError("No eligible historical leads with a completed 30-day window")
-    rates = {
-        group: wins[group] / count
-        for group, count in totals.items()
-        if count >= MIN_GROUP_LEADS
-    }
+    rates = {group: wins[group] / count for group, count in totals.items() if count >= MIN_GROUP_LEADS}
     return SourceRule(rates, eligible_wins / eligible_count)
 
 

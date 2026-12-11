@@ -6,7 +6,15 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from olist_checkpoint import DEALS_FILE, INPUT_COLUMNS, LEADS_FILE, Lead, landing_page_rule, load_leads, source_rule
+from olist_checkpoint import (
+    DEALS_FILE,
+    INPUT_COLUMNS,
+    LEADS_FILE,
+    Lead,
+    landing_page_rule,
+    load_leads,
+    source_rule,
+)
 
 
 class IntakeTests(unittest.TestCase):
@@ -66,9 +74,7 @@ class RuleTests(unittest.TestCase):
     def setUp(self):
         self.scoring_date = date(2018, 2, 1)
         mature = date(2018, 1, 1)
-        self.rows = [
-            Lead(str(i), mature, "page-A", "social", 1) for i in range(19)
-        ] + [
+        self.rows = [Lead(str(i), mature, "page-A", "social", 1) for i in range(19)] + [
             Lead(str(19 + i), mature, "page-B", "email", 0) for i in range(20)
         ]
         # Day 30 is still open for this lead. Including it would promote page-A.
