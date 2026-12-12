@@ -45,7 +45,7 @@ At first contact, we can use the lead’s source, landing page and contact date.
 | Sahar | Project scope, data checks, 30-day signup label, source and landing-page rules, data card, and report assembly | OpenAI helped draft code, tests, and project documentation. |
 | Vedant | March practice splits, baseline and model comparisons, results table, and the one-time May test | OpenAI ChatGPT helped implement and debug the evaluation code, design tests, and draft documentation. Vedant ran the checks and reviewed the practice results. |
 | Joe | Logistic regression, shallow decision tree, and saving the model in a format the app can load | Pending confirmation from Joe. |
-| Sonam | Shared environment, PyTorch model, error analysis, and testing the project from a fresh clone | Pending confirmation from Sonam. |
+| Sonam | Shared environment, PyTorch model, error analysis, and testing the project from a fresh clone | Anthropic Claude helped with code improvements, debugging, and understanding problems. |
 | Bibhash | Gradio app, input checks, Hugging Face deployment, README, and app demo | Anthropic Claude helped suggest datasets and draft `app.py`, `test_app.py`, and the README. |
 
 **Data source and licence.** Olist published the marketing leads and closed deals used in this noncommercial course project. We joined the two files by lead ID, excluded one record whose win date came before first contact, and created the 30-day signup label. [Marketing Funnel by Olist](https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist) · [CC BY-NC-SA 4.0 licence](https://creativecommons.org/licenses/by-nc-sa/4.0/)
