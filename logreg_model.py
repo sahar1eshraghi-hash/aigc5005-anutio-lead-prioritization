@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
-from datetime import date, timedelta
-from pathlib import Path
 import pickle
+from dataclasses import asdict, dataclass
+from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -15,10 +15,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from olist_checkpoint import Lead, load_leads
+from olist_checkpoint import WINDOW_DAYS, Lead, load_leads
+from practice_splits import FINAL_TEST_START, PRACTICE_PERIODS, build_practice_splits
 
-DEFAULT_MODEL_PATH = Path("artifacts/logreg_checkpoint_v1.pkl")
-DEFAULT_CUTOFF_DATE = date(2018, 4, 1)
+DEFAULT_MODEL_PATH = Path("artifacts/logreg_v2_sk191.pkl")
+DEFAULT_MODEL_VERSION = "logreg-v2-sk191"
+DEFAULT_CUTOFF_DATE = PRACTICE_PERIODS[0][0]
 
 
 @dataclass(frozen=True)
@@ -28,32 +30,11 @@ class SavedLogRegArtifact:
     pipeline: Pipeline
 
 
-def _synthetic_leads(n: int = 400) -> list[Lead]:
-    """Generate realistic pre-May 2018 sample leads when Olist CSVs aren't local yet."""
-    origins = ["paid_search", "organic_search", "social", "direct_traffic", "unknown"]
-    pages = [
-        "22c2986972959182f93e47d6542419f4",
-        "58326be26213929def2b4233045f125e",
-        "8874965abc1029384756102938475610",
-        "missing_landing_page",
-    ]
-    start = date(2017, 10, 1)
-    leads: list[Lead] = []
-    for i in range(n):
-        contact_dt = start + timedelta(days=i % 175)  # Stays before late March 2018
-        orig = origins[i % len(origins)]
-        page = pages[(i * 3) % len(pages)]
-        signup = 1 if (orig in {"paid_search", "organic_search"} and i % 4 == 0) else int(i % 14 == 0)
-        leads.append(
-            Lead(
-                mql_id=f"synth_{i:04d}",
-                first_contact_date=contact_dt,
-                landing_page_id=page,
-                origin=orig,
-                signup_30d=signup,
-            )
-        )
-    return leads
+def _eligible_matured_leads(leads: list[Lead], cutoff_date: date) -> list[Lead]:
+    """Return leads whose full 30-day outcome window completed before cutoff_date."""
+    if cutoff_date > FINAL_TEST_START:
+        raise ValueError("Cutoff date cannot exceed May 1, 2018 (final test start).")
+    return [lead for lead in leads if (cutoff_date - lead.first_contact_date).days > WINDOW_DAYS]
 
 
 def _leads_to_dataframe(leads: list[Lead]) -> pd.DataFrame:
@@ -81,29 +62,26 @@ def fit_and_save_logreg(
     leads: list[Lead],
     output_path: Path = DEFAULT_MODEL_PATH,
     cutoff_date: date = DEFAULT_CUTOFF_DATE,
-    model_version: str = "logreg-v1-checkpoint",
+    model_version: str = DEFAULT_MODEL_VERSION,
 ) -> SavedLogRegArtifact:
-    """Fit logistic regression only on leads before cutoff_date and save artifact."""
-    eligible = [lead for lead in leads if lead.first_contact_date <= cutoff_date]
+    """Fit logistic regression only on matured leads before cutoff_date and save artifact."""
+    eligible = _eligible_matured_leads(leads, cutoff_date)
     if not eligible:
-        raise ValueError("No eligible leads found on or before cutoff_date.")
+        raise ValueError("No leads with a matured 30-day window before cutoff_date.")
+
+    classes = {int(lead.signup_30d) for lead in eligible}
+    if classes != {0, 1}:
+        raise ValueError("Eligible training leads must contain both 0 and 1 outcomes.")
 
     df = _leads_to_dataframe(eligible)
-    X = df[["origin", "landing_page_id", "contact_month", "contact_dayofweek"]]
+    feature_cols = ["origin", "landing_page_id", "contact_month", "contact_dayofweek"]
+    X = df[feature_cols]
     y = df["signup_30d"]
 
     preprocessor = ColumnTransformer(
         transformers=[
-            (
-                "cats",
-                OneHotEncoder(handle_unknown="ignore"),
-                ["origin", "landing_page_id"],
-            ),
-            (
-                "nums",
-                "passthrough",
-                ["contact_month", "contact_dayofweek"],
-            ),
+            ("cats", OneHotEncoder(handle_unknown="ignore"), ["origin", "landing_page_id"]),
+            ("nums", "passthrough", ["contact_month", "contact_dayofweek"]),
         ]
     )
 
@@ -122,14 +100,21 @@ def fit_and_save_logreg(
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("wb") as f:
-        pickle.dump(artifact, f)
+      pickle.dump(artifact, f)
 
     return artifact
 
 
+class _ArtifactUnpickler(pickle.Unpickler):
+  def find_class(self, module, name):
+    if name == "SavedLogRegArtifact" and module in ("__main__", "logreg_model"):
+      return SavedLogRegArtifact
+    return super().find_class(module, name)
+
+
 def load_saved_logreg(model_path: Path = DEFAULT_MODEL_PATH) -> SavedLogRegArtifact:
-    with model_path.open("rb") as f:
-        return pickle.load(f)
+  with model_path.open("rb") as f:
+    return _ArtifactUnpickler(f).load()
 
 
 def score_one_lead(
@@ -163,23 +148,61 @@ def score_one_lead(
     }
 
 
+def _resolve_training_leads(
+    leads: list[Lead],
+    cutoff_date: date,
+    practice_fold: int | None,
+) -> tuple[list[Lead], date]:
+    if practice_fold is not None:
+        splits = build_practice_splits(leads)
+        if practice_fold < 1 or practice_fold > len(splits):
+            raise ValueError(f"practice_fold must be between 1 and {len(splits)}.")
+        selected = splits[practice_fold - 1]
+        return list(selected.training), selected.start
+    return _eligible_matured_leads(leads, cutoff_date), cutoff_date
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train and save checkpoint logistic regression model.")
-    parser.add_argument("data_folder", type=Path, nargs="?", help="Folder containing Olist CSVs")
-    parser.add_argument("--synthetic", action="store_true", help="Use synthetic leads if CSVs aren't local")
-    parser.add_argument("--out", type=Path, default=DEFAULT_MODEL_PATH, help="Output pickle path")
+    parser.add_argument("data_folder", type=Path, help="Folder containing official Olist CSVs")
+    parser.add_argument(
+        "--cutoff-date",
+        type=date.fromisoformat,
+        default=DEFAULT_CUTOFF_DATE,
+        help="Cutoff date (YYYY-MM-DD); only leads >30 days prior are used",
+    )
+    parser.add_argument(
+        "--practice-fold",
+        type=int,
+        choices=[1, 2, 3, 4],
+        default=None,
+        help="Optional March fold (1..4) from practice_splits.py",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_MODEL_PATH,
+        help="Output pickle path",
+    )
     args = parser.parse_args()
 
-    if args.synthetic or args.data_folder is None:
-        leads = _synthetic_leads()
-        version = "logreg-v1-checkpoint-synthetic"
-    else:
-        leads, _ = load_leads(args.data_folder)
-        version = "logreg-v1-checkpoint"
-
-    artifact = fit_and_save_logreg(leads, output_path=args.out, model_version=version)
-    sample = score_one_lead("paid_search", "22c2986972959182f93e47d6542419f4", "2018-02-15", artifact=artifact)
-    print(f"Saved {artifact.model_version} to {args.out} | sample score: {sample}")
+    raw_leads, _ = load_leads(args.data_folder)
+    training_leads, effective_cutoff = _resolve_training_leads(
+        raw_leads, args.cutoff_date, args.practice_fold
+    )
+    artifact = fit_and_save_logreg(
+        training_leads,
+        output_path=args.out,
+        cutoff_date=effective_cutoff,
+        model_version=DEFAULT_MODEL_VERSION,
+    )
+    sample = score_one_lead(
+        "social",
+        "88740e65d5d6b056e0cda098e1ea6313",
+        "2018-02-01",
+        artifact=artifact,
+    )
+    print(f"Saved {artifact.model_version} -> {args.out} | sample: {sample}")
 
 
 if __name__ == "__main__":
