@@ -1,3 +1,11 @@
+# Anutio Lead Prioritization: technical report
+
+## Problem and capstone link
+
+Anutio wants to find qualified prospects across several types of organizations. We focus on one decision a salesperson makes once leads come in: which ones deserve a closer look first? A poor ranking can use up the team’s review time and leave a promising organization off the list.
+
+For this prototype, we assume the team can review 20 of every 100 incoming leads. Using Olist’s public marketplace data, we ask whether a model can capture at least two more recorded 30-day seller signups per 100 incoming leads, on average, than the strongest simple rule using the same 20 spots. For the capstone, Anutio’s sales team will need to define a qualified prospect, show where it records that outcome, and confirm how many leads it can review each week. [Project scope](SCOPE.md)
+
 ## Data availability and quality
 
 We used Olist’s public data to test a sales decision: **if a team can review only 20 out of every 100 incoming leads, which 20 should it review first?** Olist records merchants who asked about selling on its marketplace. This gives us a way to test the ranking method. Anutio would still need to define what makes a prospect qualified across the organizations it serves. [Official Olist dataset](https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist)
@@ -7,6 +15,14 @@ We matched **8,000 incoming leads** to **842 recorded deals** by lead ID. One de
 At first contact, we can use the lead’s source, landing page and contact date. Some pages have very little history: **247 of 495 landing pages appeared only once**. To avoid giving a page a perfect score based on a single signup, our simple rules use the overall historical signup rate until a source or page has at least **20 earlier leads** whose 30-day window has finished.
 
 **Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
+
+## Deployment
+
+**How to start it.** Anyone can open the public Gradio app in a browser without signing in. A salesperson enters the first-contact date, lead source and landing page to get a score for one lead. The score helps the team decide which 20 leads to review in a batch of 100. To run it locally from a checkout containing `app.py`, create the environment with `conda env create -f environment.yml`, activate it with `conda activate aigc5005-leads`, then run `python app.py` and open the local address it prints. [Open the Hugging Face Space](https://huggingface.co/spaces/bibhashdas/anutio-lead-prioritization)
+
+**Which version ships.** The Space currently runs Joe’s checkpoint logistic regression, trained on synthetic leads. It displays a demo ranking score from 0 to 1. The `app` section of `configs/base.yaml` names the model. The `MODEL_KIND` and `MODEL_VERSION` environment variables can override those settings. At startup, the app compares the model file’s SHA-256 checksum with its saved metadata and stops with a message if the file is missing or has changed. An impossible date, an unrecognized source or a malformed page ID also gets a plain-language message. **Final model and deployed version — pending** until the team selects the model using March practice results and verifies it on the Space.
+
+**What Anutio would need to host it.** A small CPU-only Python service is sufficient for the prototype. For a model trained on Anutio’s own leads, we recommend a private Space or an Anutio server with restricted access. Anutio would need the saved model and its metadata, the package versions in `requirements.txt`, and someone responsible for retraining and checking the model as new outcomes arrive. A connection to Anutio’s CRM could let staff score leads without entering them by hand.
 
 ## Technical risks that remain
 
