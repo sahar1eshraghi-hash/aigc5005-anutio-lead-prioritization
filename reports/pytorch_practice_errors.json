@@ -1,0 +1,373 @@
+{
+  "folds": [
+    "march_fold_1",
+    "march_fold_2",
+    "march_fold_3",
+    "march_fold_4"
+  ],
+  "practice_leads": 1173,
+  "picked": 234,
+  "captured": 43,
+  "available_signups": 114,
+  "history_signup_rate": 0.043,
+  "practice_signup_rate": 0.0972,
+  "by_page_history": [
+    {
+      "page_history": "common page (20+ earlier leads)",
+      "leads": 729,
+      "signups": 83,
+      "picked": 232,
+      "captured": 43,
+      "missed": 40
+    },
+    {
+      "page_history": "rare page (1-19 earlier leads)",
+      "leads": 182,
+      "signups": 12,
+      "picked": 0,
+      "captured": 0,
+      "missed": 12
+    },
+    {
+      "page_history": "unseen page",
+      "leads": 262,
+      "signups": 19,
+      "picked": 2,
+      "captured": 0,
+      "missed": 19
+    }
+  ],
+  "by_origin": [
+    {
+      "origin": "organic_search",
+      "leads": 339,
+      "signups": 35,
+      "picked": 68,
+      "captured": 14,
+      "missed": 21
+    },
+    {
+      "origin": "paid_search",
+      "leads": 262,
+      "signups": 24,
+      "picked": 49,
+      "captured": 8,
+      "missed": 16
+    },
+    {
+      "origin": "unknown",
+      "leads": 186,
+      "signups": 29,
+      "picked": 79,
+      "captured": 17,
+      "missed": 12
+    },
+    {
+      "origin": "social",
+      "leads": 139,
+      "signups": 10,
+      "picked": 0,
+      "captured": 0,
+      "missed": 10
+    },
+    {
+      "origin": "direct_traffic",
+      "leads": 80,
+      "signups": 7,
+      "picked": 28,
+      "captured": 3,
+      "missed": 4
+    },
+    {
+      "origin": "<missing>",
+      "leads": 9,
+      "signups": 3,
+      "picked": 2,
+      "captured": 0,
+      "missed": 3
+    },
+    {
+      "origin": "email",
+      "leads": 74,
+      "signups": 3,
+      "picked": 0,
+      "captured": 0,
+      "missed": 3
+    },
+    {
+      "origin": "other",
+      "leads": 22,
+      "signups": 1,
+      "picked": 0,
+      "captured": 0,
+      "missed": 1
+    },
+    {
+      "origin": "referral",
+      "leads": 38,
+      "signups": 1,
+      "picked": 5,
+      "captured": 0,
+      "missed": 1
+    },
+    {
+      "origin": "display",
+      "leads": 16,
+      "signups": 1,
+      "picked": 1,
+      "captured": 1,
+      "missed": 0
+    },
+    {
+      "origin": "other_publicities",
+      "leads": 8,
+      "signups": 0,
+      "picked": 2,
+      "captured": 0,
+      "missed": 0
+    }
+  ],
+  "source_rates": [
+    {
+      "origin": "<missing>",
+      "history_leads": 22,
+      "history_rate": 0.1364,
+      "practice_leads": 9,
+      "practice_rate": 0.3333
+    },
+    {
+      "origin": "direct_traffic",
+      "history_leads": 233,
+      "history_rate": 0.0558,
+      "practice_leads": 80,
+      "practice_rate": 0.0875
+    },
+    {
+      "origin": "display",
+      "history_leads": 67,
+      "history_rate": 0.0299,
+      "practice_leads": 16,
+      "practice_rate": 0.0625
+    },
+    {
+      "origin": "email",
+      "history_leads": 245,
+      "history_rate": 0.0122,
+      "practice_leads": 74,
+      "practice_rate": 0.0405
+    },
+    {
+      "origin": "organic_search",
+      "history_leads": 1153,
+      "history_rate": 0.0477,
+      "practice_leads": 339,
+      "practice_rate": 0.1032
+    },
+    {
+      "origin": "other",
+      "history_leads": 84,
+      "history_rate": 0.0119,
+      "practice_leads": 22,
+      "practice_rate": 0.0455
+    },
+    {
+      "origin": "other_publicities",
+      "history_leads": 35,
+      "history_rate": 0.0,
+      "practice_leads": 8,
+      "practice_rate": 0.0
+    },
+    {
+      "origin": "paid_search",
+      "history_leads": 709,
+      "history_rate": 0.048,
+      "practice_leads": 262,
+      "practice_rate": 0.0916
+    },
+    {
+      "origin": "referral",
+      "history_leads": 135,
+      "history_rate": 0.0222,
+      "practice_leads": 38,
+      "practice_rate": 0.0263
+    },
+    {
+      "origin": "social",
+      "history_leads": 580,
+      "history_rate": 0.0172,
+      "practice_leads": 139,
+      "practice_rate": 0.0719
+    },
+    {
+      "origin": "unknown",
+      "history_leads": 525,
+      "history_rate": 0.0743,
+      "practice_leads": 186,
+      "practice_rate": 0.1559
+    }
+  ],
+  "missed_signups": [
+    {
+      "first_contact_date": "2018-03-03",
+      "origin": "organic_search",
+      "landing_page_id": "f017be4d",
+      "score": 0.0054,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-08",
+      "origin": "organic_search",
+      "landing_page_id": "f017be4d",
+      "score": 0.0056,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-09",
+      "origin": "organic_search",
+      "landing_page_id": "f017be4d",
+      "score": 0.0075,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-04",
+      "origin": "social",
+      "landing_page_id": "649b7b8b",
+      "score": 0.0076,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-15",
+      "origin": "organic_search",
+      "landing_page_id": "f017be4d",
+      "score": 0.0082,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-19",
+      "origin": "social",
+      "landing_page_id": "c35447dc",
+      "score": 0.0096,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-19",
+      "origin": "social",
+      "landing_page_id": "c35447dc",
+      "score": 0.0096,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-29",
+      "origin": "social",
+      "landing_page_id": "58326e62",
+      "score": 0.0097,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-05",
+      "origin": "social",
+      "landing_page_id": "88740e65",
+      "score": 0.0113,
+      "picked": false,
+      "signup_30d": 1
+    },
+    {
+      "first_contact_date": "2018-03-18",
+      "origin": "social",
+      "landing_page_id": "c35447dc",
+      "score": 0.0113,
+      "picked": false,
+      "signup_30d": 1
+    }
+  ],
+  "false_alarms": [
+    {
+      "first_contact_date": "2018-03-23",
+      "origin": "unknown",
+      "landing_page_id": "22c29808",
+      "score": 0.1491,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-11",
+      "origin": "unknown",
+      "landing_page_id": "40dec9f3",
+      "score": 0.1435,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-26",
+      "origin": "unknown",
+      "landing_page_id": "22c29808",
+      "score": 0.1392,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-31",
+      "origin": "unknown",
+      "landing_page_id": "22c29808",
+      "score": 0.1391,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-02",
+      "origin": "direct_traffic",
+      "landing_page_id": "22c29808",
+      "score": 0.1322,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-09",
+      "origin": "direct_traffic",
+      "landing_page_id": "22c29808",
+      "score": 0.13,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-20",
+      "origin": "direct_traffic",
+      "landing_page_id": "30077c17",
+      "score": 0.1265,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-20",
+      "origin": "direct_traffic",
+      "landing_page_id": "30077c17",
+      "score": 0.1265,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-23",
+      "origin": "direct_traffic",
+      "landing_page_id": "22c29808",
+      "score": 0.1233,
+      "picked": true,
+      "signup_30d": 0
+    },
+    {
+      "first_contact_date": "2018-03-27",
+      "origin": "paid_search",
+      "landing_page_id": "40dec9f3",
+      "score": 0.1215,
+      "picked": true,
+      "signup_30d": 0
+    }
+  ]
+}
