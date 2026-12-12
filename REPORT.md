@@ -37,3 +37,15 @@ At first contact, we can use the lead’s source, landing page and contact date.
 1. **Week 1 — Define a useful sales outcome.** Agree with Anutio on what makes an organization qualified, when a rep records that decision, how many leads the team can review each week, and what improvement would justify using a model.
 2. **Week 2 — Check the data.** Request an approved, de-identified sample with a lead ID, first-contact date, fields available at that moment, qualification outcome and date, and last follow-up date. Check whether the team can reconstruct what it knew when each lead arrived. Keep sponsor records in the agreed private location.
 3. **Week 3 — Test a ranked review list.** If the records support a reliable label, build a list for one review batch. Use older leads to set the rule and model, then compare them on newer leads with the same review budget. Count how many qualified prospects each captures. If gains repeat and meet Anutio’s agreed target, propose a small pilot with a rep. If the rule performs just as well, use the rule. If outcomes cannot be measured reliably, improve tracking before testing again.
+
+## Team and sources
+
+| Team member | Project responsibilities | AI assistance |
+|---|---|---|
+| Sahar | Project scope, data checks, 30-day signup label, source and landing-page rules, data card, and report assembly | OpenAI helped draft code, tests, and project documentation. |
+| Vedant | March practice splits, baseline and model comparisons, results table, and the one-time May test | OpenAI ChatGPT helped implement and debug the evaluation code, design tests, and draft documentation. Vedant ran the checks and reviewed the practice results. |
+| Joe | Logistic regression, shallow decision tree, and saving the model in a format the app can load | Pending confirmation from Joe. |
+| Sonam | Shared environment, PyTorch model, error analysis, and testing the project from a fresh clone | Pending confirmation from Sonam. |
+| Bibhash | Gradio app, input checks, Hugging Face deployment, README, and app demo | Anthropic Claude helped suggest datasets and draft `app.py`, `test_app.py`, and the README. |
+
+**Data source and licence.** Olist published the marketing leads and closed deals used in this noncommercial course project. We joined the two files by lead ID, excluded one record whose win date came before first contact, and created the 30-day signup label. [Marketing Funnel by Olist](https://www.kaggle.com/datasets/olistbr/marketing-funnel-olist) · [CC BY-NC-SA 4.0 licence](https://creativecommons.org/licenses/by-nc-sa/4.0/)
