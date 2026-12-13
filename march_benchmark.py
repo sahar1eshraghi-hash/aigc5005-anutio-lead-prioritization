@@ -84,8 +84,11 @@ def run_march_20_per_100(
             if not sc_objs:
                 continue
 
-            # Fold-scoped signup lookup (March scoring fold only, never May)
-            fold_signups = {r.mql_id: int(bool(r.signup_30d)) for r in sc_objs}
+            # The feature and ranking helpers require a Lead. Mask its outcome while choosing IDs.
+            scoring_inputs = [
+                Lead(r.mql_id, r.first_contact_date, r.landing_page_id, r.origin, signup_30d=0)
+                for r in sc_objs
+            ]
 
             # Reuse production logreg_model.py training and scoring
             artifact = fit_and_save_logreg(
@@ -102,30 +105,31 @@ def run_march_20_per_100(
                         artifact=artifact,
                     )["signup_30d_probability"]
                 )
-                for r in sc_objs
+                for r in scoring_inputs
             }
 
             # Secondary baseline: max_depth=3 Decision Tree
             df_tr = _leads_to_dataframe(tr_objs)
-            df_sc = _leads_to_dataframe(sc_objs).reset_index(drop=True)
+            df_sc = _leads_to_dataframe(scoring_inputs).reset_index(drop=True)
             X_tr, y_tr = df_tr[FEATURE_COLS], df_tr["signup_30d"].astype(int).to_numpy()
             X_sc = df_sc[FEATURE_COLS]
 
             prep = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), FEATURE_COLS)])
             dt = Pipeline([("prep", prep), ("clf", DecisionTreeClassifier(max_depth=3, random_state=42))])
             dt.fit(X_tr, y_tr)
-            dt_map = {r.mql_id: float(p) for r, p in zip(sc_objs, dt.predict_proba(X_sc)[:, 1], strict=True)}
+            dt_map = {
+                r.mql_id: float(p) for r, p in zip(scoring_inputs, dt.predict_proba(X_sc)[:, 1], strict=True)
+            }
 
             # Evaluate with Vedant's shared batching & review_capacity scorer
-            lr_eval = evaluator.evaluate_scores("logreg", sc_objs, lr_map)
-            dt_eval = evaluator.evaluate_scores("tree_d3", sc_objs, dt_map)
+            lr_eval = evaluator.evaluate_scores("logreg", scoring_inputs, lr_map)
+            dt_eval = evaluator.evaluate_scores("tree_d3", scoring_inputs, dt_map)
 
-            lr_selected_ids = [lead_id for batch in lr_eval.batches for lead_id in batch.selected_ids]
-            dt_selected_ids = [lead_id for batch in dt_eval.batches for lead_id in batch.selected_ids]
+            final_lr_ids = tuple(lead_id for batch in lr_eval.batches for lead_id in batch.selected_ids)
+            final_dt_ids = tuple(lead_id for batch in dt_eval.batches for lead_id in batch.selected_ids)
 
             # Finalize both lead lists first, then check signups on each list
-            final_lr_ids = list(lr_selected_ids)
-            final_dt_ids = list(dt_selected_ids)
+            fold_signups = {r.mql_id: r.signup_30d for r in sc_objs}
             lr_hits = sum(fold_signups[lead_id] for lead_id in final_lr_ids)
             dt_hits = sum(fold_signups[lead_id] for lead_id in final_dt_ids)
 
