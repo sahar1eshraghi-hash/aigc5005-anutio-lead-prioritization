@@ -111,37 +111,29 @@ def run_march_20_per_100(
             X_tr, y_tr = df_tr[FEATURE_COLS], df_tr["signup_30d"].astype(int).to_numpy()
             X_sc = df_sc[FEATURE_COLS]
 
-            prep = ColumnTransformer(
-                [("cat", OneHotEncoder(handle_unknown="ignore"), FEATURE_COLS)]
-            )
-            dt = Pipeline(
-                [("prep", prep), ("clf", DecisionTreeClassifier(max_depth=3, random_state=42))]
-            )
+            prep = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), FEATURE_COLS)])
+            dt = Pipeline([("prep", prep), ("clf", DecisionTreeClassifier(max_depth=3, random_state=42))])
             dt.fit(X_tr, y_tr)
-            dt_map = {
-                r.mql_id: float(p)
-                for r, p in zip(sc_objs, dt.predict_proba(X_sc)[:, 1], strict=True)
-            }
+            dt_map = {r.mql_id: float(p) for r, p in zip(sc_objs, dt.predict_proba(X_sc)[:, 1], strict=True)}
 
             # Evaluate with Vedant's shared batching & review_capacity scorer
             lr_eval = evaluator.evaluate_scores("logreg", sc_objs, lr_map)
             dt_eval = evaluator.evaluate_scores("tree_d3", sc_objs, dt_map)
 
-            lr_selected_ids = [
-                lead_id for batch in lr_eval.batches for lead_id in batch.selected_ids
-            ]
-            dt_selected_ids = [
-                lead_id for batch in dt_eval.batches for lead_id in batch.selected_ids
-            ]
+            lr_selected_ids = [lead_id for batch in lr_eval.batches for lead_id in batch.selected_ids]
+            dt_selected_ids = [lead_id for batch in dt_eval.batches for lead_id in batch.selected_ids]
 
-            lr_hits = sum(fold_signups[lead_id] for lead_id in lr_selected_ids)
-            dt_hits = sum(fold_signups[lead_id] for lead_id in dt_selected_ids)
+            # Finalize both lead lists first, then check signups on each list
+            final_lr_ids = list(lr_selected_ids)
+            final_dt_ids = list(dt_selected_ids)
+            lr_hits = sum(fold_signups[lead_id] for lead_id in final_lr_ids)
+            dt_hits = sum(fold_signups[lead_id] for lead_id in final_dt_ids)
 
             rows.append(
                 {
                     "fold": s.name,
                     "n_score": len(sc_objs),
-                    "picked": len(lr_selected_ids),
+                    "picked": len(final_lr_ids),
                     "logreg_signups": lr_hits,
                     "tree_d3_signups": dt_hits,
                 }
