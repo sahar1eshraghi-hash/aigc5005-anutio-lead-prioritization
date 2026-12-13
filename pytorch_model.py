@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import random
 from collections import Counter
 from dataclasses import dataclass
@@ -24,6 +25,7 @@ import yaml
 from torch import nn
 
 from olist_checkpoint import Lead, load_leads, source_rule
+from practice_splits import fingerprint
 
 MISSING = "<missing>"
 RARE = "<rare>"
@@ -76,6 +78,60 @@ class Vocab:
         return o_idx, p_idx, contact.weekday()
 
 
+def library_versions() -> dict[str, str]:
+    return {"python": platform.python_version(), "torch": torch.__version__, "numpy": np.__version__}
+
+
+def write_model_card(folder: Path) -> Path:
+    """Write model_card.md from the version's metadata.json, so the card never disagrees with it."""
+    meta = json.loads((Path(folder) / "metadata.json").read_text(encoding="utf-8"))
+    s = meta["settings"]
+    metrics = meta.get("metrics") or {}
+    if metrics:
+        results = "\n".join(f"- {key}: {value}" for key, value in metrics.items())
+    else:
+        results = "- No results recorded for this version."
+    fingerprint_text = meta.get("training_fingerprint") or "not recorded"
+    recorded = meta.get("library_versions") or {"torch": meta.get("torch_version", "not recorded")}
+    versions = ", ".join(f"{name} {version}" for name, version in recorded.items())
+    card = f"""# Model card: PyTorch lead ranker ({Path(folder).name})
+
+## Intended use
+Rank incoming Olist marketplace leads at first contact so a reviewer can work through the 20 highest
+scores in every 100. The score is the chance of a recorded Olist seller signup within 30 days. It is a
+course prototype on public stand-in data, not a prediction of Anutio purchases, and it must not be used
+to decide who is contacted without a person reviewing the list.
+
+## Model
+Embeddings for lead source, landing page and weekday of first contact feed a one-hidden-layer network
+(embedding size {s["embed_dim"]}, hidden units {s["hidden"]}, {s["epochs"]} full-batch Adam epochs,
+learning rate {s["learning_rate"]}, weight decay {s["weight_decay"]}). Landing pages with fewer than
+{s["min_page_leads"]} eligible earlier leads share one "rare" embedding.
+No IDs or closed-deal fields are used.
+
+## Data
+Olist Marketing Funnel (CC BY-NC-SA 4.0). Trained on {meta["train_rows"]:,} leads whose 30-day outcome
+window finished before {meta["trained_as_of"]}.
+Training-row fingerprint (SHA-256): `{fingerprint_text}`
+Model file SHA-256: `{meta["model_sha256"]}`
+Library versions: {versions}
+
+## Results
+{results}
+
+## Limits
+- Leads on landing pages with little or no history get the shared "rare" score, so the model rarely
+  picks them; in March practice it caught none of the 31 signups on such pages.
+- It learns from older leads; when signup rates shift (4.3% in the last practice fold's training data
+  and 9.7% across March), sources that improved, such as social, stay ranked low.
+- Olist seller signups are a stand-in. Anutio's qualified-prospect outcome and review capacity still
+  need sponsor confirmation before any use.
+"""
+    path = Path(folder) / "model_card.md"
+    path.write_text(card, encoding="utf-8")
+    return path
+
+
 class LeadNet(nn.Module):
     def __init__(self, n_origins: int, n_pages: int, embed_dim: int, hidden: int):
         super().__init__()
@@ -96,6 +152,7 @@ class TorchLeadModel:
     settings: dict
     trained_as_of: str
     train_rows: int
+    training_fingerprint: str = ""
 
     def _tensor(self, rows: list[tuple[str | None, str | None, date]]) -> torch.Tensor:
         return torch.tensor([self.vocab.encode(*r) for r in rows], dtype=torch.long)
@@ -114,8 +171,9 @@ class TorchLeadModel:
         with torch.no_grad():
             return float(torch.sigmoid(self.net(self._tensor([(origin, landing_page_id, contact)])))[0])
 
-    def save(self, folder: Path) -> Path:
-        folder.mkdir(parents=True, exist_ok=False)  # never overwrite a version
+    def save(self, folder: Path, metrics: dict | None = None) -> Path:
+        """Save a new version: model.pt, metadata.json and model_card.md. Never overwrites."""
+        folder.mkdir(parents=True, exist_ok=False)
         model_file = folder / "model.pt"
         torch.save(
             {
@@ -130,11 +188,15 @@ class TorchLeadModel:
             "model": "pytorch_embedding_mlp",
             "trained_as_of": self.trained_as_of,
             "train_rows": self.train_rows,
+            "training_fingerprint": self.training_fingerprint,
             "settings": self.settings,
+            "metrics": metrics or {},
+            "library_versions": library_versions(),
             "torch_version": torch.__version__,
             "model_sha256": hashlib.sha256(model_file.read_bytes()).hexdigest(),
         }
         (folder / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        write_model_card(folder)
         return model_file
 
     @classmethod
@@ -148,7 +210,9 @@ class TorchLeadModel:
         net = LeadNet(len(vocab.origins), len(vocab.pages), s["embed_dim"], s["hidden"])
         net.load_state_dict(blob["state_dict"])
         meta = json.loads((Path(folder) / "metadata.json").read_text(encoding="utf-8"))
-        return cls(vocab, net, s, meta["trained_as_of"], meta["train_rows"])
+        return cls(
+            vocab, net, s, meta["trained_as_of"], meta["train_rows"], meta.get("training_fingerprint", "")
+        )
 
 
 def train(history: list[Lead], as_of: date, config: dict) -> TorchLeadModel:
@@ -172,7 +236,7 @@ def train(history: list[Lead], as_of: date, config: dict) -> TorchLeadModel:
         loss = loss_fn(net(x), y)
         loss.backward()
         optimiser.step()
-    return TorchLeadModel(vocab, net, dict(s), as_of.isoformat(), len(rows))
+    return TorchLeadModel(vocab, net, dict(s), as_of.isoformat(), len(rows), fingerprint(rows))
 
 
 def train_final_model(leads: list[Lead], config: dict) -> TorchLeadModel:
@@ -196,9 +260,30 @@ def pick_top(rows: list[Lead], scores: dict[str, float], spots: int, batch_size:
     return picked
 
 
+def march_practice_metrics(leads: list[Lead], config: dict) -> dict:
+    """PyTorch on Vedant's shared March practice folds (never May), for the metadata and model card."""
+    from candidate_comparison import compare_candidates, comparison_summary, pytorch_scores
+    from practice_splits import build_practice_splits
+
+    splits = build_practice_splits(leads)
+    per_fold, combined = compare_candidates(splits, {"pytorch": lambda split: pytorch_scores(split, config)})
+    summary = {row["model"]: row for row in comparison_summary(combined)}["pytorch"]
+    return {
+        "evaluation": "shared March 2018 practice folds, 20 review spots per 100 leads",
+        "practice_captured_signups": summary["captured_signups"],
+        "practice_available_signups": combined["pytorch"].available_signups,
+        "practice_signups_per_100": round(summary["signups_per_100"], 4),
+        "gain_per_100_vs_" + summary["baseline"]: round(summary["gain_per_100"], 4),
+        "captured_per_fold": {
+            name: results["pytorch"].captured_signups for name, results in per_fold.items()
+        },
+        "meets_plus_2_target": summary["meets_practice_target"],
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="PyTorch practice run, or the model for the May decision.")
-    parser.add_argument("data_folder", type=Path)
+    parser.add_argument("data_folder", type=Path, nargs="?", help="Folder with both Olist CSVs")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--as-of", help="Practice: score the month starting here, e.g. 2018-04-01")
     mode.add_argument(
@@ -207,8 +292,16 @@ def main() -> None:
         help="Train on leads whose 30 days finished before May 1 and save it. Never scores May.",
     )
     parser.add_argument("--save", type=Path, help="New registry folder (never an existing one)")
+    mode.add_argument(
+        "--card", type=Path, help="Rewrite model_card.md for an existing version from its metadata"
+    )
     args = parser.parse_args()
 
+    if args.card:
+        print(f"wrote {write_model_card(args.card)}")
+        return
+    if args.data_folder is None:
+        parser.error("data_folder is required for --as-of and --final-model")
     if args.save and args.save.exists():
         raise SystemExit(f"{args.save} already exists. Choose a new version folder.")
     if args.final_model and not args.save:
@@ -222,7 +315,8 @@ def main() -> None:
         print(
             f"trained on {model.train_rows} leads with 30-day windows finished before {model.trained_as_of}"
         )
-        print(f"saved {model.save(args.save)}")
+        print(f"training fingerprint {model.training_fingerprint}")
+        print(f"saved {model.save(args.save, metrics=march_practice_metrics(leads, config))}")
         return
 
     as_of = date.fromisoformat(args.as_of)

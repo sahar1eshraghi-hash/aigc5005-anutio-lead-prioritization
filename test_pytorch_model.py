@@ -17,6 +17,7 @@ from pytorch_model import (
     pick_top,
     train,
     train_final_model,
+    write_model_card,
 )
 
 CONFIG = load_config(Path(__file__).parent / "configs" / "base.yaml")
@@ -165,3 +166,41 @@ def test_segment_table_adds_up(model):
     assert sum(r["leads"] for r in table) == 300
     assert sum(r["picked"] for r in table) == len(picked)
     assert any(r["origin"] == "<missing>" for r in table)
+
+
+def test_training_fingerprint_matches_shared_definition():
+    from practice_splits import fingerprint
+
+    rows = synthetic()
+    model = train(rows, AS_OF, CONFIG)
+    assert model.training_fingerprint == fingerprint(eligible_history(rows, AS_OF, 30))
+    assert len(model.training_fingerprint) == 64
+
+
+def test_save_writes_metadata_and_model_card(model, tmp_path):
+    import json
+
+    folder = tmp_path / "v2"
+    model.save(folder, metrics={"practice_captured_signups": 43})
+    meta = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+    for key in ("training_fingerprint", "settings", "metrics", "library_versions", "model_sha256"):
+        assert key in meta
+    assert meta["training_fingerprint"] == model.training_fingerprint
+    assert {"python", "torch", "numpy"} <= set(meta["library_versions"])
+    card = (folder / "model_card.md").read_text(encoding="utf-8")
+    for heading in ("## Intended use", "## Model", "## Data", "## Results", "## Limits"):
+        assert heading in card
+    assert model.training_fingerprint in card and "practice_captured_signups: 43" in card
+
+
+def test_old_metadata_without_fingerprint_still_loads(model, tmp_path):
+    import json
+
+    folder = tmp_path / "old"
+    model.save(folder)
+    meta_file = folder / "metadata.json"
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    del meta["training_fingerprint"], meta["library_versions"], meta["metrics"]
+    meta_file.write_text(json.dumps(meta), encoding="utf-8")
+    assert TorchLeadModel.load(folder).training_fingerprint == ""
+    assert "not recorded" in write_model_card(folder).read_text(encoding="utf-8")

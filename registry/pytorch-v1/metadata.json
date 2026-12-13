@@ -2,6 +2,7 @@
   "model": "pytorch_embedding_mlp",
   "trained_as_of": "2018-04-01",
   "train_rows": 4210,
+  "training_fingerprint": "29969d7370764893b085beae7c2d29e2693fbaf6e6a112b623420b8d3051c950",
   "settings": {
     "min_page_leads": 20,
     "embed_dim": 4,
@@ -11,5 +12,13 @@
     "weight_decay": 0.001
   },
   "torch_version": "2.15.0+cpu",
-  "model_sha256": "ddba77ac7bcae97d9e741ecbe590ec068e47a9c842295972935d4380aaf09495"
+  "model_sha256": "ddba77ac7bcae97d9e741ecbe590ec068e47a9c842295972935d4380aaf09495",
+  "metrics": {
+    "evaluation": "retrospective April 2018 practice run with the checkpoint batching (not the shared framework)",
+    "april_2018_pytorch_signups_in_picks": 56,
+    "april_2018_source_rule_signups_in_picks": 43,
+    "april_2018_scoring_leads": 1352,
+    "april_2018_available_signups": 148,
+    "note": "April outcomes were not known on May 1, so this version is not the May decision model"
+  }
 }
