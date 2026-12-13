@@ -26,6 +26,8 @@ The decision tree asks yes-or-no questions about those same details. It gives hi
 
 **Sonam — PyTorch model.** The model ranks leads using three details known at first contact: the lead source, the landing page, and the day of the week. It learns from earlier leads whose 30-day signup window has ended and gives higher scores to new leads whose details resemble patterns associated with recorded signups. We chose PyTorch to build a neural network that can learn how these details work together across different landing pages.
 
+**March practice takeaway (draft until Vedant confirms the combined table).** Each method selected 234 of the same 1,173 incoming leads for review. Logistic regression captured 46 recorded signups and the landing-page rule captured 38. That’s 8 extra signups, or **0.68 extra signups per 100 incoming leads**, below our target of 2 per 100. Logistic regression beat the rule in 2 of the 4 March practice periods.
+
 **Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
 
 ## Deployment
