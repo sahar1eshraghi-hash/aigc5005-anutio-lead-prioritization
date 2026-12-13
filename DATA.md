@@ -64,7 +64,15 @@ The files contain coded lead, seller and staff identifiers. Keep these out of th
 
 ## Fingerprint
 
-**Pending until Vedant finalizes the split.** Sahar and Vedant will record the SHA-256 hash of the exact training rows used for the reported results, alongside the row count and a reproducible description of the columns, ordering and serialization used to compute it.
+Vedant recorded **5,344 eligible training rows**. Each lead’s full 30-day signup window ended before May 1, 2018. March 31, 2018 was the latest eligible first-contact date. [Training split](FINAL_EVALUATION.md#training-fingerprint)
+
+**SHA-256** `9ed591393a2b45d2bc57c81493347a554f36c6ba15405cad3316b50ed5ed94ce`
+
+To reproduce the fingerprint on those training rows, use [`fingerprint` in practice_splits.py](practice_splits.py#L45):
+
+1. Sort the rows by `first_contact_date`, then by `mql_id` for leads contacted on the same day.
+2. Keep all five fields in each row: `mql_id`, `first_contact_date`, `landing_page_id`, `origin`, and `signup_30d`. Write dates as `YYYY-MM-DD` and keep the signup label as the integer 0 or 1.
+3. Serialize the ordered list with `json.dumps(records, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`. Encode that string as UTF-8 and take its SHA-256 hexadecimal digest.
 
 ## Confidentiality statement
 
