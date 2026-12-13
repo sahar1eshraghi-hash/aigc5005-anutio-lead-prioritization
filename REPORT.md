@@ -20,7 +20,9 @@ We used four March practice periods to mirror how a salesperson would rank newly
 
 To compare methods fairly, each gets the same 20 review spots per 100 incoming leads, rounded down for smaller batches. We count the recorded signups each method captures in those spots.
 
-**Joe — logistic regression and shallow decision tree.** [Joe to explain how each model ranks leads and why he chose these two models to compare.]
+**Joe — logistic regression and shallow decision tree.** Logistic regression gives us a simple starting point. It combines four details we know when a lead comes in—source, landing page, month and day of the week—into one score. Higher-scoring leads get reviewed first.
+
+The decision tree asks yes-or-no questions about those same details. It gives higher scores to groups of leads that signed up more often in the training data. We included it to test whether combinations like source and landing page help us find more recorded signups in the same 20 review spots per 100 leads.
 
 **Sonam — PyTorch model.** [Sonam to explain how his model uses the intake fields to rank leads and why he chose PyTorch.]
 
