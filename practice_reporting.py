@@ -31,7 +31,7 @@ def report_rows(per_fold, combined):
     baseline = strongest_simple_rule(combined)
     results, spread = [], []
     for fold, methods in [*per_fold.items(), ("pooled", combined)]:
-        for name, result in methods.items():
+        for result in methods.values():
             gain = additional_signups_per_100(result, methods[baseline])
             results.append(
                 {"fold": fold, **result_summary(result), "baseline": baseline, "gain_per_100": gain}
