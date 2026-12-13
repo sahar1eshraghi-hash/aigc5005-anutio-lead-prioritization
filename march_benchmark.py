@@ -1,46 +1,41 @@
-"""March 20-per-100 evaluation comparing Logistic Regression vs Decision Tree (max_depth=3).
-
-Results across the four March practice folds (May left untouched, 20 picks per 100):
-
-Fold            N_score  Picked   LogReg  Tree(d=3)
----------------------------------------------------
-march_fold_1        250      50        7          8
-march_fold_2        298      60       14          2
-march_fold_3        265      53       10          6
-march_fold_4        360      72       12          7
----------------------------------------------------
-TOTAL                      235       43         23
-"""
+"""Benchmark logistic regression vs. a shallow decision tree on March folds."""
 
 from __future__ import annotations
 
-import ast
+import subprocess
+import sys
+import tempfile
+import types
 from pathlib import Path
 from typing import Any
 
 from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.tree import DecisionTreeClassifier
 
-from logreg_model import _leads_to_dataframe
+from logreg_model import _leads_to_dataframe, fit_and_save_logreg, score_one_lead
 from olist_checkpoint import Lead, load_leads
 from practice_splits import build_practice_splits
 
+DEFAULT_DATA_FOLDER = Path("data/olist")
 FEATURE_COLS = ["origin", "landing_page_id", "contact_month", "contact_dayofweek"]
 
 
-def _load_pick_top():
-    pt_src = Path("pytorch_model.py").read_text(encoding="utf-8")
-    tree = ast.parse(pt_src)
-    fn_node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "pick_top")
-    ns: dict[str, Any] = {}
-    exec(
-        compile(ast.Module(body=[fn_node], type_ignores=[]), "pytorch_model.py", "exec"),
-        ns,
-    )
-    return ns["pick_top"]
+def _load_vedant_evaluator() -> types.ModuleType:
+    """Load Vedant's shared evaluation.py from disk or origin/vedant-shared-evaluation."""
+    local_eval = Path(__file__).with_name("evaluation.py")
+    if local_eval.exists():
+        source = local_eval.read_text(encoding="utf-8")
+    else:
+        source = subprocess.check_output(
+            ["git", "show", "origin/vedant-shared-evaluation:evaluation.py"],
+            text=True,
+        )
+    mod = types.ModuleType("vedant_evaluation")
+    sys.modules["vedant_evaluation"] = mod
+    exec(compile(source, "evaluation.py", "exec"), mod.__dict__)
+    return mod
 
 
 def _flatten_leads(obj: Any) -> list[Lead]:
@@ -63,59 +58,95 @@ def _resolve_data_dir(data_folder: str | Path | None = None) -> Path:
         Path.home() / "Downloads" / "Olist-AIGC5005",
         Path("data/olist"),
         Path("data"),
-        Path("."),
     ]
-    return next(
-        (p for p in candidates if (p / "olist_marketing_qualified_leads_dataset.csv").exists()),
-        candidates[0],
-    )
+    for c in candidates:
+        if c.exists():
+            return c
+    return DEFAULT_DATA_FOLDER
 
 
-def run_march_20_per_100(data_folder: str | Path | None = None) -> list[dict[str, Any]]:
-    """Train fresh models per March fold and score 20 leads per 100 via pick_top."""
-    pick_top = _load_pick_top()
+def run_march_20_per_100(
+    data_folder: str | Path | None = None,
+) -> list[dict[str, Any]]:
+    evaluator = _load_vedant_evaluator()
     raw = load_leads(_resolve_data_dir(data_folder))
     all_leads = _flatten_leads(raw)
     lead_by_id = {r.mql_id: r for r in all_leads}
-    signup_by_id = {r.mql_id: int(bool(r.signup_30d)) for r in all_leads}
 
     splits = [s for s in build_practice_splits(all_leads) if "march" in s.name.lower()]
-
     rows: list[dict[str, Any]] = []
-    for s in splits:
-        tr_objs = [lead_by_id[x] if isinstance(x, str) else x for x in s.training]
-        sc_objs = [lead_by_id[x] if isinstance(x, str) else x for x in s.scoring]
 
-        df_tr = _leads_to_dataframe(tr_objs)
-        df_sc = _leads_to_dataframe(sc_objs).reset_index(drop=True)
-        X_tr, y_tr = df_tr[FEATURE_COLS], df_tr["signup_30d"].astype(int).to_numpy()
-        X_sc = df_sc[FEATURE_COLS]
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        for idx, s in enumerate(splits):
+            tr_objs = [lead_by_id[x] if isinstance(x, str) else x for x in s.training]
+            sc_objs = [lead_by_id[x] if isinstance(x, str) else x for x in s.scoring]
+            if not sc_objs:
+                continue
 
-        prep = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), FEATURE_COLS)])
-        lr = Pipeline([("prep", prep), ("clf", LogisticRegression(max_iter=1000, random_state=42))])
-        dt = Pipeline([("prep", prep), ("clf", DecisionTreeClassifier(max_depth=3, random_state=42))])
+            # Fold-scoped signup lookup (March scoring fold only, never May)
+            fold_signups = {r.mql_id: int(bool(r.signup_30d)) for r in sc_objs}
 
-        lr.fit(X_tr, y_tr)
-        dt.fit(X_tr, y_tr)
-
-        lr_map = {r.mql_id: float(p) for r, p in zip(sc_objs, lr.predict_proba(X_sc)[:, 1], strict=True)}
-        dt_map = {r.mql_id: float(p) for r, p in zip(sc_objs, dt.predict_proba(X_sc)[:, 1], strict=True)}
-
-        lr_picked = pick_top(sc_objs, lr_map, 20, 100)
-        dt_picked = pick_top(sc_objs, dt_map, 20, 100)
-
-        lr_hits = sum(signup_by_id[r.mql_id if hasattr(r, "mql_id") else r] for r in lr_picked)
-        dt_hits = sum(signup_by_id[r.mql_id if hasattr(r, "mql_id") else r] for r in dt_picked)
-
-        rows.append(
-            {
-                "fold": s.name,
-                "n_score": len(sc_objs),
-                "picked": len(lr_picked),
-                "logreg_signups": lr_hits,
-                "tree_d3_signups": dt_hits,
+            # Reuse production logreg_model.py training and scoring
+            artifact = fit_and_save_logreg(
+                tr_objs,
+                output_path=tmp_path / f"logreg_fold_{idx}.pkl",
+                cutoff_date=s.end,
+            )
+            lr_map = {
+                r.mql_id: float(
+                    score_one_lead(
+                        r.origin,
+                        r.landing_page_id,
+                        r.first_contact_date,
+                        artifact=artifact,
+                    )["signup_30d_probability"]
+                )
+                for r in sc_objs
             }
-        )
+
+            # Secondary baseline: max_depth=3 Decision Tree
+            df_tr = _leads_to_dataframe(tr_objs)
+            df_sc = _leads_to_dataframe(sc_objs).reset_index(drop=True)
+            X_tr, y_tr = df_tr[FEATURE_COLS], df_tr["signup_30d"].astype(int).to_numpy()
+            X_sc = df_sc[FEATURE_COLS]
+
+            prep = ColumnTransformer(
+                [("cat", OneHotEncoder(handle_unknown="ignore"), FEATURE_COLS)]
+            )
+            dt = Pipeline(
+                [("prep", prep), ("clf", DecisionTreeClassifier(max_depth=3, random_state=42))]
+            )
+            dt.fit(X_tr, y_tr)
+            dt_map = {
+                r.mql_id: float(p)
+                for r, p in zip(sc_objs, dt.predict_proba(X_sc)[:, 1], strict=True)
+            }
+
+            # Evaluate with Vedant's shared batching & review_capacity scorer
+            lr_eval = evaluator.evaluate_scores("logreg", sc_objs, lr_map)
+            dt_eval = evaluator.evaluate_scores("tree_d3", sc_objs, dt_map)
+
+            lr_selected_ids = [
+                lead_id for batch in lr_eval.batches for lead_id in batch.selected_ids
+            ]
+            dt_selected_ids = [
+                lead_id for batch in dt_eval.batches for lead_id in batch.selected_ids
+            ]
+
+            lr_hits = sum(fold_signups[lead_id] for lead_id in lr_selected_ids)
+            dt_hits = sum(fold_signups[lead_id] for lead_id in dt_selected_ids)
+
+            rows.append(
+                {
+                    "fold": s.name,
+                    "n_score": len(sc_objs),
+                    "picked": len(lr_selected_ids),
+                    "logreg_signups": lr_hits,
+                    "tree_d3_signups": dt_hits,
+                }
+            )
+
     return rows
 
 
