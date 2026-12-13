@@ -5,7 +5,7 @@ and the same PyTorch scorer as the candidate comparison, so the picks are exactl
 reported there. Errors are judged against those picks:
   missed signup = a lead that signed up within 30 days but was not picked
   false alarm   = a picked lead with no recorded signup within 30 days
-Writes aggregate tables to reports/ without lead IDs.
+Writes aggregate tables only to reports/: no lead IDs and no individual lead examples.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 from candidate_comparison import pytorch_scores
-from error_analysis import segment_table, worst_predictions, write_csv
+from error_analysis import segment_table, write_csv
 from evaluation import evaluate_scores
 from olist_checkpoint import Lead, load_leads
 from practice_splits import PracticeSplit, build_practice_splits
@@ -66,7 +66,6 @@ def source_rates(history: list[Lead], scored: list[Lead]) -> list[dict]:
 def analyse(splits: list[PracticeSplit], config: dict) -> dict:
     min_page = config["pytorch"]["min_page_leads"]
     rows: list[Lead] = []
-    scores: dict[str, float] = {}
     picked: set[str] = set()
     buckets: dict[str, str] = {}
     for split in splits:
@@ -78,7 +77,6 @@ def analyse(splits: list[PracticeSplit], config: dict) -> dict:
         for r in split.scoring:
             buckets[r.mql_id] = page_history_bucket(page_counts[r.landing_page_id], min_page)
         rows.extend(split.scoring)
-        scores.update(fold_scores)
 
     last_history = list(splits[-1].training)
     history_rate = sum(r.signup_30d for r in last_history) / len(last_history)
@@ -94,7 +92,10 @@ def analyse(splits: list[PracticeSplit], config: dict) -> dict:
         "by_page_history": bucket_table(rows, picked, buckets),
         "by_origin": segment_table(rows, picked, "origin"),
         "source_rates": source_rates(last_history, rows),
-        **worst_predictions(rows, scores, picked, n=10),
+        # Aggregates only: individual lead examples (dates, page prefixes, scores) stay out of the
+        # committed report under the data card's "report aggregate results" rule.
+        "missed_signups_total": sum(r.signup_30d for r in rows if r.mql_id not in picked),
+        "false_alarms_total": sum(1 for r in rows if r.mql_id in picked and not r.signup_30d),
     }
 
 

@@ -47,3 +47,25 @@ def test_source_rates_compare_history_and_practice():
     rates = {r["origin"]: r for r in source_rates(history, scored)}
     assert rates["social"]["history_rate"] == 0.1 and rates["social"]["practice_rate"] == 0.5
     assert rates["<missing>"]["history_rate"] is None
+
+
+def test_report_holds_aggregates_only():
+    from practice_splits import PracticeSplit
+    from pytorch_error_report import analyse
+    from pytorch_model import load_config
+
+    config = load_config()
+    config["pytorch"]["epochs"] = 20
+    history = tuple(
+        Lead(f"h{i}", date(2018, 1, 1 + i % 20), "p", "social" if i % 3 else "referral", int(i % 3 == 0))
+        for i in range(60)
+    )
+    scoring = tuple(
+        Lead(f"s{i}", date(2018, 3, 1 + i % 7), "p" if i % 2 else "new", "social", int(i % 4 == 0))
+        for i in range(40)
+    )
+    report = analyse([PracticeSplit("fold", date(2018, 3, 1), date(2018, 3, 8), history, scoring)], config)
+    assert "missed_signups" not in report and "false_alarms" not in report
+    assert report["picked"] == 8 and report["practice_leads"] == 40
+    text = str(report)
+    assert all(f"s{i}'" not in text for i in range(40))
