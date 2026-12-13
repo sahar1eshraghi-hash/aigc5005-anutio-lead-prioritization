@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import pickle
+import random
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,29 @@ def _leads_to_dataframe(leads: list[Lead]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _synthetic_leads(n: int = 120, seed: int = 42) -> list[Lead]:
+    rng = random.Random(seed)
+    origins = ["organic_search", "paid_search", "social_media", "direct_traffic"]
+    pages = ["lp_001", "lp_002", "lp_003", "lp_004"]
+    start = date(2018, 1, 10)
+    leads: list[Lead] = []
+    for idx in range(n):
+        origin = rng.choice(origins)
+        page = rng.choice(pages)
+        dt = start + timedelta(days=rng.randint(0, 75))
+        signup = int(rng.random() < (0.28 if origin in ("organic_search", "paid_search") else 0.12))
+        leads.append(
+            Lead(
+                mql_id=f"syn-{idx:04d}",
+                first_contact_date=dt,
+                landing_page_id=page,
+                origin=origin,
+                signup_30d=signup,
+            )
+        )
+    return leads
+
+
 def fit_and_save_logreg(
     leads: list[Lead],
     output_path: Path = DEFAULT_MODEL_PATH,
@@ -100,21 +124,21 @@ def fit_and_save_logreg(
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("wb") as f:
-      pickle.dump(artifact, f)
+        pickle.dump(artifact, f)
 
     return artifact
 
 
 class _ArtifactUnpickler(pickle.Unpickler):
-  def find_class(self, module, name):
-    if name == "SavedLogRegArtifact" and module in ("__main__", "logreg_model"):
-      return SavedLogRegArtifact
-    return super().find_class(module, name)
+    def find_class(self, module, name):
+        if name == "SavedLogRegArtifact" and module in ("__main__", "logreg_model"):
+            return SavedLogRegArtifact
+        return super().find_class(module, name)
 
 
 def load_saved_logreg(model_path: Path = DEFAULT_MODEL_PATH) -> SavedLogRegArtifact:
-  with model_path.open("rb") as f:
-    return _ArtifactUnpickler(f).load()
+    with model_path.open("rb") as f:
+        return _ArtifactUnpickler(f).load()
 
 
 def score_one_lead(
