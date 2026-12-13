@@ -24,7 +24,7 @@ To compare methods fairly, each gets the same 20 review spots per 100 incoming l
 
 The decision tree asks yes-or-no questions about those same details. It gives higher scores to groups of leads that signed up more often in the training data. We included it to test whether combinations like source and landing page help us find more recorded signups in the same 20 review spots per 100 leads.
 
-**Sonam — PyTorch model.** [Sonam to explain how his model uses the intake fields to rank leads and why he chose PyTorch.]
+**Sonam — PyTorch model.** The model ranks leads using three details known at first contact: the lead source, the landing page, and the day of the week. It learns from earlier leads whose 30-day signup window has ended and gives higher scores to new leads whose details resemble patterns associated with recorded signups. We chose PyTorch to build a neural network that can learn how these details work together across different landing pages.
 
 **Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
 
