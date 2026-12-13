@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import pickle
 import random
 from dataclasses import asdict, dataclass
@@ -82,6 +84,19 @@ def _synthetic_leads(n: int = 120, seed: int = 42) -> list[Lead]:
     return leads
 
 
+def _write_model_metadata(model_path: Path, model_version: str, cutoff_iso: str) -> Path:
+    digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    meta_path = model_path.with_suffix(".metadata.json")
+    payload = {
+        "model_version": model_version,
+        "cutoff_date": cutoff_iso,
+        "model_file": model_path.name,
+        "model_sha256": digest,
+    }
+    meta_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return meta_path
+
+
 def fit_and_save_logreg(
     leads: list[Lead],
     output_path: Path = DEFAULT_MODEL_PATH,
@@ -126,6 +141,7 @@ def fit_and_save_logreg(
     with output_path.open("wb") as f:
         pickle.dump(artifact, f)
 
+    _write_model_metadata(output_path, model_version, cutoff_date.isoformat())
     return artifact
 
 
