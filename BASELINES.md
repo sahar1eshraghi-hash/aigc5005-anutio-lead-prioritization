@@ -1,12 +1,6 @@
+# Chronological Practice Baseline Evaluation
 
-
-\# Chronological Practice Baseline Evaluation
-
-
-
-\## Purpose
-
-
+## Purpose
 
 This evaluation establishes reproducible reference performance
 
@@ -14,23 +8,15 @@ for the Anutio lead prioritization project using the real Olist
 
 marketing funnel dataset.
 
-
-
 The objective is to identify the strongest simple historical
 
 rule against which candidate machine learning models will
 
 be compared.
 
-
-
-\## Reproduction
-
-
+## Reproduction
 
 Activate the project environment and execute:
-
-
 
 ```bash
 
@@ -38,59 +24,41 @@ python -B baselines.py "/path/to/olist/data"
 
 ```
 
-
-
 The data directory must contain:
 
+- olist_marketing_qualified_leads_dataset.csv
 
-
-\- olist\_marketing\_qualified\_leads\_dataset.csv
-
-\- olist\_closed\_deals\_dataset.csv
-
-
+- olist_closed_deals_dataset.csv
 
 Raw data and generated row-level manifests remain outside Git.
 
+## Evaluation Protocol
 
+- Four chronological practice folds during March 2018.
 
-\## Evaluation Protocol
+- Historical training outcomes must be strictly more than
 
+  30 days old at the beginning of each scoring period.
 
+- Training and scoring populations must not overlap.
 
-\- Four chronological practice folds during March 2018.
+- All baselines use identical chronological scoring batches.
 
-\- Historical training outcomes must be strictly more than
+- Leads are ordered by first contact date and lead ID.
 
-&#x20; 30 days old at the beginning of each scoring period.
+- Each complete batch contains 100 incoming leads.
 
-\- Training and scoring populations must not overlap.
+- Each complete batch receives 20 review slots.
 
-\- All baselines use identical chronological scoring batches.
+- Partial-batch review capacity is rounded down.
 
-\- Leads are ordered by first contact date and lead ID.
+- Ranking ties are resolved by ascending lead ID.
 
-\- Each complete batch contains 100 incoming leads.
+- Aggregate metrics are calculated using pooled counts.
 
-\- Each complete batch receives 20 review slots.
+The team approved floor rounding: 98 leads receive 19 slots; fewer than five receive zero. Unused capacity is not carried forward.
 
-\- Partial-batch review capacity is rounded down.
-
-\- Ranking ties are resolved by ascending lead ID.
-
-\- Aggregate metrics are calculated using pooled counts.
-
-
-
-The partial-batch rounding convention remains subject to
-
-team confirmation.
-
-
-
-\## Practice Population
-
-
+## Practice Population
 
 | Fold | Training | Scoring | Reviews | Available signups |
 
@@ -106,51 +74,31 @@ team confirmation.
 
 | Total | Not additive | 1173 | 234 | 114 |
 
-
-
 Historical training populations overlap across folds and
 
 therefore must not be summed.
 
+## Baseline Definitions
 
-
-\## Baseline Definitions
-
-
-
-\### Random
-
-
+### Random
 
 Deterministic pseudorandom ranking independent of outcomes.
-
-
 
 The four chronological folds use seeds 5005, 5006,
 
 5007 and 5008 respectively.
 
-
-
-\### Source
-
-
+### Source
 
 Ranks leads by the historical recorded 30-day signup rate
 
 associated with their acquisition source.
 
-
-
-\### Landing Page
-
-
+### Landing Page
 
 Ranks leads by the historical recorded 30-day signup rate
 
 associated with their landing page.
-
-
 
 Both historical rules reuse the existing checkpoint
 
@@ -160,11 +108,7 @@ historical observations, including unseen groups, receive
 
 the overall eligible historical signup rate.
 
-
-
-\## Results by Fold
-
-
+## Results by Fold
 
 | Fold | Random | Source | Landing page |
 
@@ -180,11 +124,7 @@ the overall eligible historical signup rate.
 
 | Total captured signups | 21 | 34 | 38 |
 
-
-
-\## Aggregated Practice Results
-
-
+## Aggregated Practice Results
 
 | Metric | Random | Source | Landing page |
 
@@ -208,33 +148,21 @@ the overall eligible historical signup rate.
 
 | Gain over random per 100 | 0.0000 | 1.1083 | 1.4493 |
 
-
-
-\## Strongest Simple Rule
-
-
+## Strongest Simple Rule
 
 The landing-page rule is the strongest simple rule under
 
 the current practice evaluation protocol.
 
-
-
 It captures 38 recorded signups compared with 34 for
 
 source and 21 for random selection.
-
-
 
 The source rule is preferred if both simple rules achieve
 
 identical aggregate practice performance.
 
-
-
-\## Candidate Model Success Target
-
-
+## Candidate Model Success Target
 
 The project target is at least two additional recorded
 
@@ -242,57 +170,41 @@ signups per 100 incoming leads relative to the selected
 
 strongest simple rule.
 
-
-
 On the March practice population, a candidate would need
 
 to capture at least 62 recorded signups to meet this
 
 illustrative practice target.
 
-
-
 The final May target will depend on the selected baseline's
 
 performance on the reserved May population.
 
+## Historical baseline verification (before later integration)
 
+- 24 practice split tests passed.
 
-\## Verification
+- 49 shared evaluation tests passed.
 
+- 36 baseline tests passed.
 
+- Full repository: 145 tests and 10 subtests passed.
 
-\- 24 practice split tests passed.
+- Complete repository Ruff checks passed.
 
-\- 49 shared evaluation tests passed.
+- Two independent real-data baseline executions produced
 
-\- 36 baseline tests passed.
+  byte-for-byte identical output.
 
-\- Full repository: 145 tests and 10 subtests passed.
-
-\- Complete repository Ruff checks passed.
-
-\- Two independent real-data baseline executions produced
-
-&#x20; byte-for-byte identical output.
-
-
-
-\## Limitations
-
-
+## Limitations
 
 These results describe retrospective ranking performance
 
 on recorded Olist outcomes.
 
-
-
 They do not establish that prioritization causes additional
 
 customer signups.
-
-
 
 The random baseline represents one deterministic seeded
 
@@ -300,39 +212,25 @@ realization per fold rather than a distribution across
 
 multiple random trials.
 
-
-
 Practice performance is not final held-out performance.
 
+May was evaluated once after the selection was frozen; see [FINAL_EVALUATION.md](FINAL_EVALUATION.md).
 
+## Implementation
 
-The May population remains reserved for final evaluation
+- practice_splits.py
 
-after candidate model and baseline selection are frozen.
+- test_practice_splits.py
 
+- evaluation.py
 
+- test_evaluation.py
 
-\## Implementation
+- baselines.py
 
-
-
-\- practice\_splits.py
-
-\- test\_practice\_splits.py
-
-\- evaluation.py
-
-\- test\_evaluation.py
-
-\- baselines.py
-
-\- test\_baselines.py
-
-
+- test_baselines.py
 
 Contributor: Vedant Sharma
-
-
 
 Generative AI assistance: ChatGPT was used to assist with
 
