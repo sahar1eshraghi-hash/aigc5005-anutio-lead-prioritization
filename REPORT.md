@@ -28,13 +28,22 @@ The decision tree asks yes-or-no questions about those same details. It gives hi
 
 **March practice takeaway.** Each method selected 234 of the same 1,173 incoming leads for review. Logistic regression captured 46 recorded signups and the landing-page rule captured 38. That’s 8 extra signups, or **0.68 extra signups per 100 incoming leads**, below our target of 2 per 100. Logistic regression beat the rule in 2 of the 4 March practice periods.
 
-**Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
+## May results and final verdict
+
+Vedant ran the one-time May test on 1,303 incoming Olist leads. Of these, 92 had a recorded marketplace signup within 30 days. Each method selected 260 leads for review.
+
+| Method | Recorded signups in the 260 review spots | Share of reviewed leads that signed up | Share of all 92 signups captured |
+|---|---:|---:|---:|
+| Logistic regression | 43 | 16.54% | 46.74% |
+| Landing-page rule | 35 | 13.46% | 38.04% |
+
+**Verdict.** Logistic regression captured 8 more signups in the same review spots. That is **0.614 extra signups per 100 incoming leads**, below our target of 2. Meeting the target on this batch required at least 27 extra signups. For Anutio’s capstone, we recommend using the landing-page rule as the starting point and checking whether a model adds enough value on Anutio’s own qualified-prospect data. [Verified May results](https://github.com/sahar1eshraghi-hash/aigc5005-anutio-lead-prioritization/blob/c9704cee8abce8ab852d2b9ad49eaf57108ef09d/reports/final.json)
 
 ## Deployment
 
 **How to start it.** Anyone can open the public Gradio app in a browser without signing in. A salesperson enters the first-contact date, lead source and landing page to get a score for one lead. The score helps the team decide which 20 leads to review in a batch of 100. To run it locally from a checkout containing `app.py`, create the environment with `conda env create -f environment.yml`, activate it with `conda activate aigc5005-leads`, then run `python app.py` and open the local address it prints. [Open the Hugging Face Space](https://huggingface.co/spaces/bibhashdas/anutio-lead-prioritization)
 
-**Which version ships.** The Space currently runs Joe’s checkpoint logistic regression, trained on synthetic leads. It displays a demo ranking score from 0 to 1. The `app` section of `configs/base.yaml` names the model. The `MODEL_KIND` and `MODEL_VERSION` environment variables can override those settings. At startup, the app compares the model file’s SHA-256 checksum with its saved metadata and stops with a message if the file is missing or has changed. An impossible date, an unrecognized source or a malformed page ID also gets a plain-language message. **Final model and deployed version — pending** until the team selects the model using March practice results and verifies it on the Space.
+**Which version ships.** The Space currently runs Joe’s checkpoint logistic regression, trained on synthetic leads. It displays a demo ranking score from 0 to 1. The `app` section of `configs/base.yaml` names the model. The `MODEL_KIND` and `MODEL_VERSION` environment variables can override those settings. At startup, the app compares the model file’s SHA-256 checksum with its saved metadata and stops with a message if the file is missing or has changed. An impossible date, an unrecognized source or a malformed page ID also gets a plain-language message. The selected model is `logreg-final-v1`. Verification of that version on the Space is pending.
 
 **What Anutio would need to host it.** A small CPU-only Python service is sufficient for the prototype. For a model trained on Anutio’s own leads, we recommend a private Space or an Anutio server with restricted access. Anutio would need the saved model and its metadata, the package versions in `requirements.txt`, and someone responsible for retraining and checking the model as new outcomes arrive. A connection to Anutio’s CRM could let staff score leads without entering them by hand.
 
