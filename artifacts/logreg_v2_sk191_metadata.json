@@ -1,0 +1,12 @@
+{
+  "model_version": "logreg-v2-sk191",
+  "artifact_path": "artifacts/logreg_v2_sk191.pkl",
+  "cutoff_date": "2018-03-01",
+  "features": [
+    "origin",
+    "landing_page_id",
+    "contact_month",
+    "contact_dayofweek"
+  ],
+  "target": "signup_30d"
+}
