@@ -9,7 +9,9 @@ from candidate_comparison import (
     compare_candidates,
     comparison_summary,
     evaluate_candidate,
+    logistic_scores,
     pytorch_scores,
+    tree_scores,
     validate_config,
     validate_practice_fold,
 )
@@ -495,3 +497,41 @@ def test_pytorch_seeded_training_reproducible():
             second[lead_id],
             abs=1e-7,
         )
+
+
+@pytest.mark.parametrize("scorer", [logistic_scores, tree_scores])
+def test_sklearn_candidate_scores(scorer):
+    split = make_split()
+    scores = scorer(split)
+    assert set(scores) == {row.mql_id for row in split.scoring}
+    assert all(0 <= value <= 1 for value in scores.values())
+    assert scores == scorer(split)
+    flipped = replace(
+        split, scoring=tuple(replace(row, signup_30d=1 - row.signup_30d) for row in split.scoring)
+    )
+    assert scores == scorer(flipped)
+
+
+@pytest.mark.parametrize("scorer", [logistic_scores, tree_scores])
+def test_sklearn_candidate_rejects_immature_training(scorer):
+    split = make_split()
+    row = replace(split.training[0], first_contact_date=split.start - timedelta(days=30))
+    with pytest.raises(ValueError, match="Immature"):
+        scorer(replace(split, training=(row, *split.training[1:])))
+
+
+def test_all_six_methods_share_budget():
+    config = load_config()
+    config["pytorch"]["epochs"] = 2
+    split = make_split()
+    split = replace(split, scoring=split.scoring[:98])
+    _, combined = compare_candidates(
+        [split],
+        {
+            "logreg": logistic_scores,
+            "tree_d3": tree_scores,
+            "pytorch": lambda fold: pytorch_scores(fold, config),
+        },
+    )
+    assert len(combined) == 6
+    assert all(result.reviewed_leads == 19 for result in combined.values())
