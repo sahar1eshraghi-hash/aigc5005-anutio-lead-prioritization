@@ -2,6 +2,9 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-*.csv
-data/
 .ipynb_checkpoints/
+
+# Raw and labelled Olist data stay outside Git. Result tables in reports/ are committed.
+data/
+olist_*.csv
+*labelled*.csv

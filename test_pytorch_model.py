@@ -12,11 +12,13 @@ from pytorch_model import (
     RARE,
     TorchLeadModel,
     Vocab,
+    check_practice_period,
     eligible_history,
     load_config,
     pick_top,
     train,
     train_final_model,
+    write_model_card,
 )
 
 CONFIG = load_config(Path(__file__).parent / "configs" / "base.yaml")
@@ -112,7 +114,7 @@ def test_no_history_raises():
         train([], AS_OF, CONFIG)
 
 
-@pytest.mark.parametrize(("n_rows", "expected"), [(100, 20), (200, 40), (50, 10)])
+@pytest.mark.parametrize(("n_rows", "expected"), [(100, 20), (200, 40), (50, 10), (98, 19)])
 def test_review_budget(n_rows, expected):
     rows = synthetic(n_rows)
     scores = {r.mql_id: random.Random(r.mql_id).random() for r in rows}
@@ -165,3 +167,76 @@ def test_segment_table_adds_up(model):
     assert sum(r["leads"] for r in table) == 300
     assert sum(r["picked"] for r in table) == len(picked)
     assert any(r["origin"] == "<missing>" for r in table)
+
+
+def test_training_fingerprint_matches_shared_definition():
+    from practice_splits import fingerprint
+
+    rows = synthetic()
+    model = train(rows, AS_OF, CONFIG)
+    assert model.training_fingerprint == fingerprint(eligible_history(rows, AS_OF, 30))
+    assert len(model.training_fingerprint) == 64
+
+
+def test_save_writes_metadata_and_model_card(model, tmp_path):
+    import json
+
+    folder = tmp_path / "v2"
+    model.save(folder, metrics={"practice_captured_signups": 43})
+    meta = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+    for key in ("training_fingerprint", "settings", "metrics", "library_versions", "model_sha256"):
+        assert key in meta
+    assert meta["training_fingerprint"] == model.training_fingerprint
+    assert {"python", "torch", "numpy"} <= set(meta["library_versions"])
+    card = (folder / "model_card.md").read_text(encoding="utf-8")
+    for heading in ("## Intended use", "## Model", "## Data", "## Results", "## Limits"):
+        assert heading in card
+    assert model.training_fingerprint in card and "practice_captured_signups: 43" in card
+
+
+def test_old_metadata_without_fingerprint_still_loads(model, tmp_path):
+    import json
+
+    folder = tmp_path / "old"
+    model.save(folder)
+    meta_file = folder / "metadata.json"
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    del meta["training_fingerprint"], meta["library_versions"], meta["metrics"]
+    meta_file.write_text(json.dumps(meta), encoding="utf-8")
+    assert TorchLeadModel.load(folder).training_fingerprint == ""
+    assert "not recorded" in write_model_card(folder).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("as_of", "period_end", "allowed"),
+    [
+        (date(2018, 2, 1), date(2018, 3, 1), True),
+        (date(2018, 3, 1), date(2018, 4, 1), True),  # last lead Mar 31: day 30 is Apr 30
+        (date(2018, 4, 1), date(2018, 5, 1), False),  # April outcomes still open on May 1
+        (date(2018, 4, 20), date(2018, 4, 21), False),
+    ],
+)
+def test_practice_period_must_finish_before_may(as_of, period_end, allowed):
+    if allowed:
+        check_practice_period(as_of, period_end, CONFIG)
+    else:
+        with pytest.raises(ValueError, match="still open"):
+            check_practice_period(as_of, period_end, CONFIG)
+
+
+def test_pick_top_matches_shared_evaluator():
+    from evaluation import evaluate_scores
+
+    rows = synthetic(98)
+    scores = {r.mql_id: random.Random(r.mql_id).random() for r in rows}
+    shared = evaluate_scores("x", rows, scores)
+    assert pick_top(rows, scores, 20, 100) == {i for b in shared.batches for i in b.selected_ids}
+
+
+def test_load_refuses_a_changed_model_file(model, tmp_path):
+    folder = tmp_path / "changed"
+    model.save(folder)
+    with (folder / "model.pt").open("ab") as stream:
+        stream.write(b"changed")
+    with pytest.raises(ValueError, match="does not match"):
+        TorchLeadModel.load(folder)

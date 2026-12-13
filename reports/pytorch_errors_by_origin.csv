@@ -1,0 +1,12 @@
+origin,leads,signups,picked,captured,missed
+organic_search,339,35,68,14,21
+paid_search,262,24,49,8,16
+unknown,186,29,79,17,12
+social,139,10,0,0,10
+direct_traffic,80,7,28,3,4
+<missing>,9,3,2,0,3
+email,74,3,0,0,3
+other,22,1,0,0,1
+referral,38,1,5,0,1
+display,16,1,1,1,0
+other_publicities,8,0,2,0,0
