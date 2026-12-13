@@ -14,6 +14,16 @@ We matched **8,000 incoming leads** to **842 recorded deals** by lead ID. One de
 
 At first contact, we can use the lead’s source, landing page and contact date. Some pages have very little history: **247 of 495 landing pages appeared only once**. To avoid giving a page a perfect score based on a single signup, our simple rules use the overall historical signup rate until a source or page has at least **20 earlier leads** whose 30-day window has finished.
 
+## Approach and why
+
+We used four March practice periods to mirror how a salesperson would rank newly arrived leads. For each period, only earlier leads whose full 30-day signup window had ended were eligible for training. At scoring time, the available information was the first-contact date, lead source, and landing page. We used lead IDs to match records and closed deals to determine the outcome.
+
+To compare methods fairly, each gets the same 20 review spots per 100 incoming leads, rounded down for smaller batches. We count the recorded signups each method captures in those spots.
+
+**Joe — logistic regression and shallow decision tree.** [Joe to explain how each model ranks leads and why he chose these two models to compare.]
+
+**Sonam — PyTorch model.** [Sonam to explain how his model uses the intake fields to rank leads and why he chose PyTorch.]
+
 **Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
 
 ## Deployment
