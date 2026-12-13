@@ -14,15 +14,17 @@ Settings (seed, window, 20 spots per 100, May cut-off, PyTorch settings) live in
 ## Practice runs (never May)
 
 ```powershell
-python -B pytorch_model.py "C:\path\to\Olist-AIGC5005" --as-of 2018-04-01
+python -B pytorch_model.py "C:\path\to\Olist-AIGC5005" --as-of 2018-03-01
 ```
 
 - Inputs: `origin`, `landing_page_id`, weekday of `first_contact_date`. No IDs, no closed-deal fields.
 - Trains only on leads whose 30-day window ended before `--as-of` (same rule as Sahar's baselines).
 - Landing pages with fewer than 20 eligible leads share one `<rare>` embedding; blank source is `<missing>`; literal `unknown` stays its own category.
-- Refuses any run that would touch May 2018. `--save` refuses a folder that already exists.
+- Refuses any practice month whose 30-day outcomes were still open on May 1, so March 2018 is the last
+  allowed month and April cannot be used for model selection. `--save` refuses a folder that already exists.
+- Review picks use the shared policy in `evaluation.py` (capacity rounded down: 98 leads get 19 spots).
+- `TorchLeadModel.load` checks `model.pt` against `model_sha256` in `metadata.json` before loading.
 - `registry/pytorch-v1` is the retrospective April practice model (PyTorch 56 vs source rule 43 signups in April). It is not the May model.
-- `pick_top` is a placeholder for batching. Once Vedant's practice split and scorer are merged, score through his code instead so every method uses the same batches and tie-breaker.
 
 ## Model for the May decision
 

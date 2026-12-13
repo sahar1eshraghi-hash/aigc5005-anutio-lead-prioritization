@@ -34,6 +34,6 @@ Run @("-B", "olist_checkpoint.py", $DataDir)      # expect 8,000 / 842 / 7,158 /
 Run @("-m", "ruff", "format", "--check", ".")
 Run @("-m", "ruff", "check", ".")
 Run @("-m", "pytest")
-Run @("-B", "pytorch_model.py", $DataDir, "--as-of", "2018-04-01")
+Run @("-B", "pytorch_model.py", $DataDir, "--as-of", "2018-03-01")
 Write-Host "Fresh-clone check passed in $work using environment $envName"
 Write-Host "When finished, remove only this temporary environment with: conda env remove -n $envName --yes"

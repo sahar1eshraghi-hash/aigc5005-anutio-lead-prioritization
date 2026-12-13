@@ -16,7 +16,7 @@ import platform
 import random
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -204,12 +204,15 @@ class TorchLeadModel:
         model_file = Path(folder) / "model.pt"
         if not model_file.exists():
             raise FileNotFoundError(f"No saved model at {model_file}")
+        meta = json.loads((Path(folder) / "metadata.json").read_text(encoding="utf-8"))
+        expected = meta.get("model_sha256")
+        if expected and hashlib.sha256(model_file.read_bytes()).hexdigest() != expected.lower():
+            raise ValueError(f"{model_file} does not match the model_sha256 in its metadata.json")
         blob = torch.load(model_file, weights_only=True)
         s = blob["settings"]
         vocab = Vocab(blob["origins"], blob["pages"])
         net = LeadNet(len(vocab.origins), len(vocab.pages), s["embed_dim"], s["hidden"])
         net.load_state_dict(blob["state_dict"])
-        meta = json.loads((Path(folder) / "metadata.json").read_text(encoding="utf-8"))
         return cls(
             vocab, net, s, meta["trained_as_of"], meta["train_rows"], meta.get("training_fingerprint", "")
         )
@@ -248,16 +251,27 @@ def train_final_model(leads: list[Lead], config: dict) -> TorchLeadModel:
 
 
 def pick_top(rows: list[Lead], scores: dict[str, float], spots: int, batch_size: int) -> set[str]:
-    """Placeholder batching until Vedant's shared scorer is merged: chronological batches of
-    `batch_size`, highest scores first, ties broken by mql_id."""
-    ordered = sorted(rows, key=lambda r: (r.first_contact_date, r.mql_id))
-    picked: set[str] = set()
-    for start in range(0, len(ordered), batch_size):
-        batch = ordered[start : start + batch_size]
-        k = round(spots * len(batch) / batch_size)
-        best = sorted(batch, key=lambda r: (-scores[r.mql_id], r.mql_id))[:k]
-        picked.update(r.mql_id for r in best)
-    return picked
+    """Review picks under the team's shared policy (evaluation.evaluate_scores): chronological
+    batches, capacity rounded down (98 leads get 19 spots), highest scores first, ties by mql_id."""
+    from evaluation import evaluate_scores
+
+    result = evaluate_scores("pytorch", rows, scores, batch_size=batch_size, review_spots=spots)
+    return {lead_id for batch in result.batches for lead_id in batch.selected_ids}
+
+
+def check_practice_period(as_of: date, period_end: date, config: dict) -> None:
+    """Refuse practice periods whose outcomes were not known before the final-test start.
+
+    Every scored lead's 30-day window must finish before May 1, so the last allowed practice
+    lead is March 31 and April results cannot be used for model selection."""
+    final_start = date.fromisoformat(config["final_test_start"])
+    last_lead = period_end - timedelta(days=1)
+    if (final_start - last_lead).days <= config["window_days"]:
+        raise ValueError(
+            f"Practice period {as_of} to {last_lead} includes leads whose 30-day outcome was still "
+            f"open on {final_start}. Use a period ending by "
+            f"{final_start - timedelta(days=config['window_days'] + 1)}."
+        )
 
 
 def march_practice_metrics(leads: list[Lead], config: dict) -> dict:
@@ -285,7 +299,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="PyTorch practice run, or the model for the May decision.")
     parser.add_argument("data_folder", type=Path, nargs="?", help="Folder with both Olist CSVs")
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--as-of", help="Practice: score the month starting here, e.g. 2018-04-01")
+    mode.add_argument("--as-of", help="Practice: score the month starting here, e.g. 2018-03-01")
     mode.add_argument(
         "--final-model",
         action="store_true",
@@ -320,10 +334,11 @@ def main() -> None:
         return
 
     as_of = date.fromisoformat(args.as_of)
-    final_start = date.fromisoformat(config["final_test_start"])
     period_end = date(as_of.year + as_of.month // 12, as_of.month % 12 + 1, 1)
-    if period_end > final_start:
-        raise SystemExit("This practice run would touch the reserved May 2018 leads.")
+    try:
+        check_practice_period(as_of, period_end, config)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
 
     history = [r for r in leads if r.first_contact_date < as_of]
     scoring = [r for r in leads if as_of <= r.first_contact_date < period_end]
