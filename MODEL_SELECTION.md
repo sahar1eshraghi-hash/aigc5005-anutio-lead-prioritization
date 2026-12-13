@@ -4,11 +4,7 @@
 
 ## Decision Status
 
-PENDING TEAM APPROVAL
-
-This document is a preparation template, not an authorization
-
-to execute the reserved May evaluation.
+On December 13, 2026, Sahar accepted Vedant’s recommendation to test logistic regression against the landing-page rule. Vedant owns the one-time May evaluation.
 
 ## Project Objective
 
@@ -37,46 +33,22 @@ rule under the same review capacity.
 ## Current Practice Results
 
 | Method | Captured signups | Gain per 100 vs strongest rule |
-
 |---|---:|---:|
-
 | Random | 21 | -1.4493 |
-
 | Source | 34 | -0.3410 |
-
 | Landing page | 38 | 0.0000 |
-
 | PyTorch | 43 | 0.4263 |
+| Logistic regression | 46 | 0.6820 |
+| Decision tree | 23 | -1.2788 |
 
-| Logistic regression | Pending | Pending |
-
-| Decision tree | Pending | Pending |
-
-The current strongest simple rule is landing page.
-
-The current leading evaluated machine learning candidate
-
-is PyTorch.
-
-Neither observation constitutes a final selection decision.
+Vedant confirmed the combined six-method table. Each method used the same 234 review spots across 1,173 March leads.
 
 ## Final Decision
 
-- Selected candidate: PENDING
-
-- Selected simple rule: PENDING
-
-- Candidate implementation commit: PENDING
-
-- Model configuration: PENDING
-
-- Selection rationale: PENDING
-
-- Simplicity and operational considerations: PENDING
-
-- Team approval: PENDING
-
-- Approval date: PENDING
+- **Selected model.** Use logistic regression. Fit it on the 5,344 eligible historical leads listed below, with May 1, 2018 as the training cutoff. Use the same single-lead scoring function used in March. [Model implementation at the selected commit](https://github.com/sahar1eshraghi-hash/aigc5005-anutio-lead-prioritization/blob/8add24cdbef0352d69c545896e3a4f23cda8173d/logreg_model.py)
+- **Model settings.** Use scikit-learn 1.9.1 with `LogisticRegression(max_iter=1000, random_state=42)` and the library defaults for other parameters. One-hot encode lead source and landing page, ignore unseen categories, and use contact month and weekday as numeric inputs.
+- **Selected rule.** Use the landing page’s recorded signup rate when at least 20 eligible historical leads came through that page. Otherwise use the overall rate from the same training population. [Rule implementation at the selected commit](https://github.com/sahar1eshraghi-hash/aigc5005-anutio-lead-prioritization/blob/dbf8045b64fbbd1a45a10aef130396603844433c/olist_checkpoint.py)
+- **Reason for the choice.** Logistic regression captured the most March signups among the models. Landing page was the strongest simple rule. The model gained 8 signups, or 0.68 per 100 incoming leads, and beat the rule in two of four folds. The March gain fell below the target of 2 per 100.
 
 ## Final Historical Training Population
 
@@ -134,7 +106,7 @@ Before evaluating May:
 
 6. Verify the historical training fingerprint.
 
-7. Obtain team approval.
+7. Record who made the selection and when, as documented above.
 
 8. Commit the completed selection record.
 
@@ -146,9 +118,7 @@ Before evaluating May:
 
 NOT EXECUTED
 
-No final May performance metrics are recorded in this
-
-preparation document.
+May results and the final verdict are pending.
 
 ## Limitations
 
