@@ -56,7 +56,7 @@ The decision tree asks yes-or-no questions about those same details. It gives hi
 |---|---|---|
 | Sahar | Project scope, data checks, 30-day signup label, source and landing-page rules, data card, and report assembly | OpenAI helped draft code, tests, and project documentation. |
 | Vedant | March practice splits, baseline and model comparisons, results table, and the one-time May test | OpenAI ChatGPT helped implement and debug the evaluation code, design tests, and draft documentation. Vedant ran the checks and reviewed the practice results. |
-| Joe | Logistic regression, shallow decision tree, and saving the model in a format the app can load | Pending confirmation from Joe. |
+| Joe | Logistic regression, shallow decision tree, and saving the model in a format the app can load | Google Gemini helped with programming commands for the logistic regression model. |
 | Sonam | Shared environment, PyTorch model, error analysis, and testing the project from a fresh clone | Anthropic Claude helped with code improvements, debugging, and understanding problems. |
 | Bibhash | Gradio app, input checks, Hugging Face deployment, README, and app demo | Anthropic Claude helped suggest datasets and draft `app.py`, `test_app.py`, and the README. |
 
