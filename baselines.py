@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import random
 from collections.abc import Sequence
+from datetime import timedelta
 from pathlib import Path
 
 from evaluation import (
@@ -15,6 +16,7 @@ from evaluation import (
     result_summary,
 )
 from olist_checkpoint import (
+    WINDOW_DAYS,
     Lead,
     landing_page_rule,
     load_leads,
@@ -53,10 +55,17 @@ def baseline_scores(
     seed: int = RANDOM_SEED,
 ) -> dict[str, dict[str, float]]:
     """Fit historical rules using eligible training rows only."""
+    if split.start >= split.end:
+        raise ValueError("Invalid practice period")
+
     if split.end > FINAL_TEST_START:
         raise ValueError("Practice period overlaps final test")
 
-    if any((split.start - row.first_contact_date).days <= 30 for row in split.training):
+    latest = split.end - timedelta(days=1)
+    if (FINAL_TEST_START - latest).days <= WINDOW_DAYS:
+        raise ValueError("Practice outcomes do not mature before final test")
+
+    if any((split.start - row.first_contact_date).days <= WINDOW_DAYS for row in split.training):
         raise ValueError("Immature training outcomes")
 
     if any(not split.start <= row.first_contact_date < split.end for row in split.scoring):

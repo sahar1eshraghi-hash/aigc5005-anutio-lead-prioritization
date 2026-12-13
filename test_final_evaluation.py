@@ -601,3 +601,74 @@ def test_real_olist_reference_constants():
     assert final.EXPECTED_TRAINING_FINGERPRINT == (
         "9ed591393a2b45d2bc57c81493347a554f36c6ba15405cad3316b50ed5ed94ce"
     )
+
+
+def test_final_scorers_receive_only_intake_features():
+    population = replace(make_population(), scoring=make_scoring_rows(10))
+    calls = []
+
+    def scorer(history, intake):
+        assert history == population.training
+        assert all(isinstance(row, final.IntakeLead) for row in intake)
+        assert all(not hasattr(row, "signup_30d") for row in intake)
+        calls.append(len(intake))
+        return {row.mql_id: 0.5 for row in intake}
+
+    model, rule = final.compare_final_scores(population, "model", scorer, "rule", scorer)
+    assert calls == [10, 10]
+    assert model.reviewed_leads == rule.reviewed_leads == 2
+    assert model.batches[0].selected_ids == ("scoring_00000", "scoring_00001")
+    assert model.captured_signups == rule.captured_signups == 1
+
+
+def test_final_outcomes_read_only_after_both_scorers():
+    calls = []
+
+    class GuardedRow:
+        def __init__(self, row):
+            self.mql_id = row.mql_id
+            self.first_contact_date = row.first_contact_date
+            self.landing_page_id = row.landing_page_id
+            self.origin = row.origin
+            self._outcome = row.signup_30d
+
+        @property
+        def signup_30d(self):
+            assert calls == ["model", "rule"]
+            return self._outcome
+
+    population = replace(make_population(), scoring=tuple(GuardedRow(r) for r in make_scoring_rows(10)))
+
+    def model(history, intake):
+        calls.append("model")
+        return {r.mql_id: 1.0 for r in intake}
+
+    def rule(history, intake):
+        calls.append("rule")
+        return {r.mql_id: 1.0 for r in intake}
+
+    final.compare_final_scores(population, "model", model, "rule", rule)
+
+
+def test_final_picks_independent_of_outcomes():
+    population = replace(make_population(), scoring=make_scoring_rows(103))
+    flipped = replace(
+        population, scoring=tuple(replace(r, signup_30d=1 - r.signup_30d) for r in population.scoring)
+    )
+
+    def scorer(history, intake):
+        return {r.mql_id: 0.5 for r in intake}
+
+    first = final.compare_final_scores(population, "model", scorer, "rule", scorer)
+    second = final.compare_final_scores(flipped, "model", scorer, "rule", scorer)
+    for a, b in zip(first, second, strict=True):
+        assert a.reviewed_leads == b.reviewed_leads == 20
+        assert [x.selected_ids for x in a.batches] == [x.selected_ids for x in b.batches]
+
+
+def test_final_rejects_missing_scores():
+    def scorer(history, intake):
+        return {}
+
+    with pytest.raises(ValueError, match="Missing scores"):
+        final.compare_final_scores(make_population(), "model", scorer, "rule", scorer)

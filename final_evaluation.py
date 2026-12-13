@@ -4,15 +4,21 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from evaluation import (
     BATCH_SIZE,
     REVIEW_SPOTS,
+    BatchResult,
+    EvaluationResult,
+    additional_signups_per_100,
     make_batches,
+    pick_top,
     review_capacity,
+    validate_scores,
 )
 from olist_checkpoint import WINDOW_DAYS, Lead, load_leads
 from practice_splits import (
@@ -181,6 +187,87 @@ def preparation_summary(
         "required_additional_signups": (population.required_additional_signups),
         "final_test_executed_by_preparation": False,
     }
+
+
+@dataclass(frozen=True, slots=True)
+class IntakeLead:
+    """Only information available at intake; no outcome attribute."""
+
+    mql_id: str
+    first_contact_date: date
+    landing_page_id: str
+    origin: str
+
+
+FinalScorer = Callable[[tuple[Lead, ...], tuple[IntakeLead, ...]], Mapping[str, float]]
+
+
+def compare_final_scores(
+    population: FinalPopulation,
+    model_name: str,
+    model_scorer: FinalScorer,
+    rule_name: str,
+    rule_scorer: FinalScorer,
+) -> tuple[EvaluationResult, EvaluationResult]:
+    """Freeze both sets of picks before reading reserved outcomes.
+
+    This is an evaluation primitive, not authorization to run the real holdout.
+    """
+    validate_final_population(population)
+    if not model_name.strip() or not rule_name.strip() or model_name == rule_name:
+        raise ValueError("Distinct nonblank method names required")
+    intake = tuple(
+        IntakeLead(row.mql_id, row.first_contact_date, row.landing_page_id, row.origin)
+        for row in population.scoring
+    )
+    batches = make_batches(intake)
+
+    def freeze(scorer: FinalScorer) -> tuple[tuple[str, ...], ...]:
+        scores = dict(scorer(population.training, intake))
+        validate_scores(intake, scores)
+        return tuple(
+            tuple(
+                row.mql_id
+                for row in pick_top(
+                    batch,
+                    {row.mql_id: scores[row.mql_id] for row in batch},
+                    review_capacity(len(batch)),
+                )
+            )
+            for batch in batches
+        )
+
+    model_picks = freeze(model_scorer)
+    rule_picks = freeze(rule_scorer)
+
+    # Outcomes are accessed only after both immutable selections exist.
+    outcomes = {row.mql_id: row.signup_30d for row in population.scoring}
+    if any(value not in (0, 1) for value in outcomes.values()):
+        raise ValueError("Outcome labels must be binary")
+
+    def evaluate(name: str, picks: tuple[tuple[str, ...], ...]) -> EvaluationResult:
+        results = []
+        for number, (batch, selected) in enumerate(zip(batches, picks, strict=True), start=1):
+            ids = tuple(row.mql_id for row in batch)
+            labels = tuple(outcomes[lead_id] for lead_id in ids)
+            results.append(
+                BatchResult(
+                    batch_number=number,
+                    incoming_leads=len(batch),
+                    review_slots=review_capacity(len(batch)),
+                    incoming_ids=ids,
+                    incoming_labels=labels,
+                    selected_ids=selected,
+                    captured_signups=sum(outcomes[lead_id] for lead_id in selected),
+                    available_signups=sum(labels),
+                )
+            )
+        return EvaluationResult(name, tuple(results))
+
+    model = evaluate(model_name, model_picks)
+    rule = evaluate(rule_name, rule_picks)
+    additional_signups_per_100(model, rule)
+    return model, rule
 
 
 def main() -> None:

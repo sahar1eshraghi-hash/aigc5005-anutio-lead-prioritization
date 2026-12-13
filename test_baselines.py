@@ -494,3 +494,41 @@ def test_overlapping_practice_periods_rejected():
 
     with pytest.raises(ValueError, match="Overlapping"):
         run_practice_baselines([first, second])
+
+
+@pytest.mark.parametrize(
+    "contact_date",
+    [date(2018, 4, 1), date(2018, 4, 20), date(2018, 4, 30)],
+)
+def test_baseline_rejects_immature_practice_outcomes(contact_date):
+    original = make_split()
+    split = replace(
+        original,
+        start=contact_date,
+        end=contact_date + timedelta(days=1),
+        scoring=tuple(replace(row, first_contact_date=contact_date) for row in original.scoring),
+    )
+    with pytest.raises(ValueError, match="Practice outcomes do not mature before final test"):
+        baseline_scores(split)
+
+
+def test_baseline_accepts_last_mature_practice_date():
+    original = make_split()
+    contact_date = date(2018, 3, 31)
+    split = replace(
+        original,
+        start=contact_date,
+        end=contact_date + timedelta(days=1),
+        scoring=tuple(replace(row, first_contact_date=contact_date) for row in original.scoring),
+    )
+    scores = baseline_scores(split)
+    assert set(scores) == set(BASELINE_NAMES)
+    for model_scores in scores.values():
+        assert set(model_scores) == {row.mql_id for row in split.scoring}
+
+
+def test_baseline_rejects_invalid_practice_period():
+    original = make_split()
+    split = replace(original, end=original.start)
+    with pytest.raises(ValueError, match="Invalid practice period"):
+        baseline_scores(split)

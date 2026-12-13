@@ -1,26 +1,16 @@
 
 
-\# Final Model Selection Record
+# Final Model Selection Record
 
-
-
-\## Decision Status
-
-
+## Decision Status
 
 PENDING TEAM APPROVAL
-
-
 
 This document is a preparation template, not an authorization
 
 to execute the reserved May evaluation.
 
-
-
-\## Project Objective
-
-
+## Project Objective
 
 Capture at least two additional recorded 30-day signups
 
@@ -28,31 +18,23 @@ per 100 incoming leads compared with the strongest simple
 
 rule under the same review capacity.
 
+## Shared Practice Evaluation
 
+- Practice period: March 1-31, 2018.
 
-\## Shared Practice Evaluation
+- Chronological practice folds: 4.
 
+- Incoming leads: 1173.
 
+- Review slots: 234.
 
-\- Practice period: March 1-31, 2018.
+- Available recorded signups: 114.
 
-\- Chronological practice folds: 4.
+- Partial-batch capacity: floor, approved by the team.
 
-\- Incoming leads: 1173.
+- Ranking tie-breaker: ascending lead ID.
 
-\- Review slots: 234.
-
-\- Available recorded signups: 114.
-
-\- Partial-batch capacity: floor, pending team confirmation.
-
-\- Ranking tie-breaker: ascending lead ID.
-
-
-
-\## Current Practice Results
-
-
+## Current Practice Results
 
 | Method | Captured signups | Gain per 100 vs strongest rule |
 
@@ -70,171 +52,117 @@ rule under the same review capacity.
 
 | Decision tree | Pending | Pending |
 
-
-
 The current strongest simple rule is landing page.
-
-
 
 The current leading evaluated machine learning candidate
 
 is PyTorch.
 
-
-
 Neither observation constitutes a final selection decision.
 
+## Final Decision
 
+- Selected candidate: PENDING
 
-\## Final Decision
+- Selected simple rule: PENDING
 
+- Candidate implementation commit: PENDING
 
+- Model configuration: PENDING
 
-\- Selected candidate: PENDING
+- Selection rationale: PENDING
 
-\- Selected simple rule: PENDING
+- Simplicity and operational considerations: PENDING
 
-\- Candidate implementation commit: PENDING
+- Team approval: PENDING
 
-\- Model configuration: PENDING
+- Approval date: PENDING
 
-\- Selection rationale: PENDING
+## Final Historical Training Population
 
-\- Simplicity and operational considerations: PENDING
+- Decision date: 2018-05-01.
 
-\- Team approval: PENDING
+- Historical contact dates: 2017-06-14 to 2018-03-31.
 
-\- Approval date: PENDING
+- Eligible training rows: 5344.
 
+- Recorded positive outcomes: 314.
 
-
-\## Final Historical Training Population
-
-
-
-\- Decision date: 2018-05-01.
-
-\- Historical contact dates: 2017-06-14 to 2018-03-31.
-
-\- Eligible training rows: 5344.
-
-\- Recorded positive outcomes: 314.
-
-\- Negative outcomes: 5030.
-
-
+- Negative outcomes: 5030.
 
 Training SHA-256:
 
-
-
 9ed591393a2b45d2bc57c81493347a554f36c6ba15405cad3316b50ed5ed94ce
-
-
 
 Only historical leads whose complete 30-day outcome windows
 
 ended strictly before May 1 are eligible.
 
-
-
 April contacts are excluded from final training.
 
+## Reserved Final Test
 
+- Start: 2018-05-01.
 
-\## Reserved Final Test
+- End exclusive: 2018-06-01.
 
+- Incoming leads: 1303.
 
+- Review capacity: 260.
 
-\- Start: 2018-05-01.
+- Complete batches: 13.
 
-\- End exclusive: 2018-06-01.
+- Remaining partial batch: 3 leads.
 
-\- Incoming leads: 1303.
+- Required improvement: at least 27 captured signups.
 
-\- Proposed review capacity: 260.
+Review capacity follows the team-approved floor policy.
 
-\- Complete batches: 13.
-
-\- Remaining partial batch: 3 leads.
-
-\- Required improvement: at least 27 captured signups.
-
-
-
-Review capacity remains subject to confirmation of the
-
-shared partial-batch policy.
-
-
-
-\## Final Execution Requirements
-
-
+## Final Execution Requirements
 
 Before evaluating May:
 
+1. Complete all required candidate practice comparisons.
 
+2. Confirm the shared evaluation conventions.
 
-1\. Complete all required candidate practice comparisons.
+3. Select and document the final candidate.
 
-2\. Confirm the shared evaluation conventions.
+4. Freeze the strongest simple rule.
 
-3\. Select and document the final candidate.
+5. Freeze model settings and implementation versions.
 
-4\. Freeze the strongest simple rule.
+6. Verify the historical training fingerprint.
 
-5\. Freeze model settings and implementation versions.
+7. Obtain team approval.
 
-6\. Verify the historical training fingerprint.
+8. Commit the completed selection record.
 
-7\. Obtain team approval.
+9. Execute the authorized final evaluation once.
 
-8\. Commit the completed selection record.
+10. Preserve the results without subsequent test-driven tuning.
 
-9\. Execute the authorized final evaluation once.
-
-10\. Preserve the results without subsequent test-driven tuning.
-
-
-
-\## Final Test Status
-
-
+## Final Test Status
 
 NOT EXECUTED
-
-
 
 No final May performance metrics are recorded in this
 
 preparation document.
 
-
-
-\## Limitations
-
-
+## Limitations
 
 The evaluation measures retrospective capture of recorded
 
 signups, not causal changes in customer conversion.
 
-
-
 The final success target must be reported as achieved or
 
 not achieved using the actual reserved test results.
 
-
-
-\## Contributor
-
-
+## Contributor
 
 Vedant Sharma
-
-
 
 Generative AI assistance: ChatGPT assisted with preparation
 
