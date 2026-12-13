@@ -1,0 +1,12 @@
+{
+  "model": "logreg-v2-sk191",
+  "artifact_path": "artifacts/logreg_v2_sk191.pkl",
+  "model_sha256": "32102e091afd9ec11b783bed81e546f32496364c393b019aae0c6fc047cd5363",
+  "features": [
+    "origin",
+    "landing_page_id",
+    "contact_month",
+    "contact_dayofweek"
+  ],
+  "target": "signup_30d"
+}
