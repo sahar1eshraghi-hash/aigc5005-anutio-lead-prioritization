@@ -12,6 +12,7 @@ from pytorch_model import (
     RARE,
     TorchLeadModel,
     Vocab,
+    check_practice_period,
     eligible_history,
     load_config,
     pick_top,
@@ -113,7 +114,7 @@ def test_no_history_raises():
         train([], AS_OF, CONFIG)
 
 
-@pytest.mark.parametrize(("n_rows", "expected"), [(100, 20), (200, 40), (50, 10)])
+@pytest.mark.parametrize(("n_rows", "expected"), [(100, 20), (200, 40), (50, 10), (98, 19)])
 def test_review_budget(n_rows, expected):
     rows = synthetic(n_rows)
     scores = {r.mql_id: random.Random(r.mql_id).random() for r in rows}
@@ -204,3 +205,38 @@ def test_old_metadata_without_fingerprint_still_loads(model, tmp_path):
     meta_file.write_text(json.dumps(meta), encoding="utf-8")
     assert TorchLeadModel.load(folder).training_fingerprint == ""
     assert "not recorded" in write_model_card(folder).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("as_of", "period_end", "allowed"),
+    [
+        (date(2018, 2, 1), date(2018, 3, 1), True),
+        (date(2018, 3, 1), date(2018, 4, 1), True),  # last lead Mar 31: day 30 is Apr 30
+        (date(2018, 4, 1), date(2018, 5, 1), False),  # April outcomes still open on May 1
+        (date(2018, 4, 20), date(2018, 4, 21), False),
+    ],
+)
+def test_practice_period_must_finish_before_may(as_of, period_end, allowed):
+    if allowed:
+        check_practice_period(as_of, period_end, CONFIG)
+    else:
+        with pytest.raises(ValueError, match="still open"):
+            check_practice_period(as_of, period_end, CONFIG)
+
+
+def test_pick_top_matches_shared_evaluator():
+    from evaluation import evaluate_scores
+
+    rows = synthetic(98)
+    scores = {r.mql_id: random.Random(r.mql_id).random() for r in rows}
+    shared = evaluate_scores("x", rows, scores)
+    assert pick_top(rows, scores, 20, 100) == {i for b in shared.batches for i in b.selected_ids}
+
+
+def test_load_refuses_a_changed_model_file(model, tmp_path):
+    folder = tmp_path / "changed"
+    model.save(folder)
+    with (folder / "model.pt").open("ab") as stream:
+        stream.write(b"changed")
+    with pytest.raises(ValueError, match="does not match"):
+        TorchLeadModel.load(folder)
