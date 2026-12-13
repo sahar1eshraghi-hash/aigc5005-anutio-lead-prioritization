@@ -1,0 +1,11 @@
+{
+  "model_version": "logreg-final-v1",
+  "cutoff_date": "2018-05-01",
+  "model_file": "model.pkl",
+  "model_sha256": "4c391ce7666bb2dc83219e5e3fbc5b27a81471baba30077bb1eda47523cb8487",
+  "training_rows": 5344,
+  "training_fingerprint": "9ed591393a2b45d2bc57c81493347a554f36c6ba15405cad3316b50ed5ed94ce",
+  "sklearn_version": "1.9.1",
+  "selection_commit": "61648a3f9e4d2c535a71670114ff50c7a51749d8",
+  "implementation_commit": "8add24cdbef0352d69c545896e3a4f23cda8173d"
+}
