@@ -1,5 +1,9 @@
 # Anutio Lead Prioritization: technical report
 
+## Summary
+
+**Not feasible as stated.** In the one-time May test, logistic regression captured 43 recorded Olist signups in 260 review spots, compared with 35 for the landing-page rule. That gain of 0.614 signups per 100 incoming leads fell below our target of 2, so we recommend that Anutio start with a simple rule and test it on its own qualified-prospect data.
+
 ## Problem and capstone link
 
 Anutio wants to find qualified prospects across several types of organizations. We focus on one decision a salesperson makes once leads come in: which ones deserve a closer look first? A poor ranking can use up the team’s review time and leave a promising organization off the list.
@@ -26,15 +30,43 @@ The decision tree asks yes-or-no questions about those same details. It gives hi
 
 **Sonam — PyTorch model.** The model ranks leads using three details known at first contact: the lead source, the landing page, and the day of the week. It learns from earlier leads whose 30-day signup window has ended and gives higher scores to new leads whose details resemble patterns associated with recorded signups. We chose PyTorch to build a neural network that can learn how these details work together across different landing pages.
 
-**March practice takeaway.** Each method selected 234 of the same 1,173 incoming leads for review. Logistic regression captured 46 recorded signups and the landing-page rule captured 38. That’s 8 extra signups, or **0.68 extra signups per 100 incoming leads**, below our target of 2 per 100. Logistic regression beat the rule in 2 of the 4 March practice periods.
+## Baseline and final results
 
-**Final results and verdict — pending.** After Vedant runs the May test, we’ll report how many recorded signups the model and the strongest simple rule each captured in the same review spots, the difference per 100 incoming leads, and whether it met our target of **two extra signups per 100**.
+### March practice
+
+Each method selected 234 of the same 1,173 incoming leads for review. The six method columns show how many of the selected leads had a recorded Olist signup within 30 days. [March results by method and period](https://github.com/sahar1eshraghi-hash/aigc5005-anutio-lead-prioritization/blob/b3ef080ea37ea9f93b09d5474b26bf29227fd5a6/reports/results.csv)
+
+| March period | Review spots per method | Random | Source rule | Landing-page rule | Logistic regression | Decision tree | PyTorch |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| March 1–7 | 50 | 4 | 6 | 9 | 8 | 8 | 8 |
+| March 8–14 | 59 | 4 | 8 | 9 | 13 | 2 | 12 |
+| March 15–21 | 53 | 5 | 8 | 10 | 9 | 6 | 9 |
+| March 22–31 | 72 | 8 | 12 | 10 | 16 | 7 | 14 |
+| **Total** | **234** | **21** | **34** | **38** | **46** | **23** | **43** |
+
+**March practice takeaway.** Logistic regression captured 46 recorded signups and the landing-page rule captured 38. That’s 8 extra signups, or **0.68 extra signups per 100 incoming leads**, below our target of 2 per 100. Logistic regression beat the rule in 2 of the 4 March practice periods.
+
+**Where PyTorch missed signups.** Sonam found two patterns in the March practice results. [PyTorch error analysis](reports/pytorch_practice_errors.json)
+
+- All 43 signups PyTorch captured came from landing pages with at least 20 earlier leads. It missed all 31 recorded signups from rare or previously unseen pages.
+- The recorded signup rate rose from 4.3% in the historical data to 9.7% in March. For leads from social channels, it rose from 1.7% to 7.2%. PyTorch selected none of the 139 March social leads and missed all 10 of their recorded signups.
+
+### May results and final verdict
+
+Vedant ran the one-time May test on 1,303 incoming Olist leads. Of these, 92 had a recorded marketplace signup within 30 days. Each method selected 260 leads for review.
+
+| Method | Recorded signups in the 260 review spots | Share of reviewed leads that signed up | Share of all 92 signups captured |
+|---|---:|---:|---:|
+| Logistic regression | 43 | 16.54% | 46.74% |
+| Landing-page rule | 35 | 13.46% | 38.04% |
+
+**Verdict.** Logistic regression captured 8 more signups in the same review spots. That is **0.614 extra signups per 100 incoming leads**, below our target of 2. Meeting the target on this batch required at least 27 extra signups. For Anutio’s capstone, we recommend using the landing-page rule as the starting point and checking whether a model adds enough value on Anutio’s own qualified-prospect data. [Verified May results](https://github.com/sahar1eshraghi-hash/aigc5005-anutio-lead-prioritization/blob/c9704cee8abce8ab852d2b9ad49eaf57108ef09d/reports/final.json)
 
 ## Deployment
 
 **How to start it.** Anyone can open the public Gradio app in a browser without signing in. A salesperson enters the first-contact date, lead source and landing page to get a score for one lead. The score helps the team decide which 20 leads to review in a batch of 100. To run it locally from a checkout containing `app.py`, create the environment with `conda env create -f environment.yml`, activate it with `conda activate aigc5005-leads`, then run `python app.py` and open the local address it prints. [Open the Hugging Face Space](https://huggingface.co/spaces/bibhashdas/anutio-lead-prioritization)
 
-**Which version ships.** The Space currently runs Joe’s checkpoint logistic regression, trained on synthetic leads. It displays a demo ranking score from 0 to 1. The `app` section of `configs/base.yaml` names the model. The `MODEL_KIND` and `MODEL_VERSION` environment variables can override those settings. At startup, the app compares the model file’s SHA-256 checksum with its saved metadata and stops with a message if the file is missing or has changed. An impossible date, an unrecognized source or a malformed page ID also gets a plain-language message. **Final model and deployed version — pending** until the team selects the model using March practice results and verifies it on the Space.
+**Which version ships.** The Space currently runs Joe’s checkpoint logistic regression, trained on synthetic leads. It displays a demo ranking score from 0 to 1. The `app` section of `configs/base.yaml` names the model. The `MODEL_KIND` and `MODEL_VERSION` environment variables can override those settings. At startup, the app compares the model file’s SHA-256 checksum with its saved metadata and stops with a message if the file is missing or has changed. An impossible date, an unrecognized source or a malformed page ID also gets a plain-language message. The selected model is `logreg-final-v1`. Verification of that version on the Space is pending.
 
 **What Anutio would need to host it.** A small CPU-only Python service is sufficient for the prototype. For a model trained on Anutio’s own leads, we recommend a private Space or an Anutio server with restricted access. Anutio would need the saved model and its metadata, the package versions in `requirements.txt`, and someone responsible for retraining and checking the model as new outcomes arrive. A connection to Anutio’s CRM could let staff score leads without entering them by hand.
 
