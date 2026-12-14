@@ -99,13 +99,38 @@ python -B final_evaluation.py ~/Downloads/Olist-AIGC5005
 
 # g. PyTorch model for the May decision; learns only from leads whose 30 days ended before May 1 (Sonam)
 python -B pytorch_model.py ~/Downloads/Olist-AIGC5005 --final-model --save registry/pytorch-may-decision
+
+# h. Decision tree on the March folds; reads ~/Downloads/Olist-AIGC5005 (Joe)
+python -B tree_march_benchmark.py
 ```
 
 More detail: [BASELINES.md](BASELINES.md), [CANDIDATE_COMPARISON.md](CANDIDATE_COMPARISON.md),
 [FINAL_EVALUATION.md](FINAL_EVALUATION.md) and [MODEL_SELECTION.md](MODEL_SELECTION.md).
 
-TEAM: add the decision tree command (Joe) and the single May test command (Vedant) once they
-are merged.
+### The May test (run once, do not run again)
+
+Before looking at May, the team chose logistic regression and named the landing-page rule as
+the rule to beat ([MODEL_SELECTION.md](MODEL_SELECTION.md)). Vedant ran the May test once with
+`run_final_evaluation.py`. The result is in [reports/final.json](reports/final.json) and the
+model it trained is `registry/logreg-final-v1`. The script refuses to run a second time.
+
+| May 2018: 1,303 leads, 260 review spots, 92 signups | Signups found |
+|---|---|
+| Logistic regression | 43 |
+| Landing-page rule | 35 |
+
+Logistic regression found 8 more signups, or 0.61 more per 100 leads. The target was 2 more
+per 100, so the target was not met. More detail: [FINAL_EVALUATION.md](FINAL_EVALUATION.md).
+
+### Rebuild with one command
+
+```bash
+python -B make_all.py ~/Downloads/Olist-AIGC5005
+```
+
+It first checks that the saved May result and final model are unchanged. It then rebuilds the
+March reports and trains a new model version in `registry/logreg-reproduction-<time>/`, with
+the reports inside that folder. It never scores May again.
 
 ## 5. Start the app
 
@@ -115,11 +140,11 @@ python app.py
 
 Open the address it prints (http://127.0.0.1:7860). The start line names the model in use.
 
-**Model in use now:** Joe's checkpoint logistic regression,
-`artifacts/logreg_checkpoint_v1.pkl`. It was trained on synthetic (made-up) leads, so the app
-shows a "Demo model" note and a ranking score on a 0–1 scale. The Olist average is omitted
-for synthetic demo scores. The team switches to the
-chosen model before the deadline.
+**Model in use now:** the final logistic regression, `registry/logreg-final-v1`. It learned
+from 5,344 Olist leads whose 30 days ended before May 1, 2018, and it is the model tested once
+on May. The app shows the chance of a recorded signup within 30 days and compares it with the
+6.9% average lead. Joe's earlier demo model, trained on synthetic leads, is still in
+`artifacts/logreg_checkpoint_v1.pkl`. Set `MODEL_VERSION` to that file to show it.
 
 The app reads its settings from the `app:` section of `configs/base.yaml`. Two environment
 variables override them, so the team can switch models without changing code:
@@ -156,11 +181,12 @@ beside `model.pt`. Set `model_sha256` to the digest of the file saved for that v
 | `app.py` | Gradio app (Bibhash) |
 | `olist_checkpoint.py` | Data loader, 30-day label, source and landing-page rules (Sahar) |
 | `practice_splits.py`, `baselines.py`, `evaluation.py` | Practice folds, simple rules, shared ranking and scoring (Vedant) |
-| `candidate_comparison.py`, `final_evaluation.py` | Model comparison and May test preparation (Vedant) |
-| `logreg_model.py`, `artifacts/` | Logistic regression and its saved checkpoint (Joe) |
+| `candidate_comparison.py`, `practice_reporting.py`, `final_evaluation.py` | Model comparison, March reports and May test preparation (Vedant) |
+| `run_final_evaluation.py`, `make_all.py` | The one-time May test and the one-command rebuild (Vedant) |
+| `logreg_model.py`, `tree_march_benchmark.py`, `artifacts/` | Logistic regression, decision tree and saved checkpoints (Joe) |
 | `pytorch_model.py`, `error_analysis.py`, `pytorch_error_report.py` | PyTorch model and error analysis (Sonam) |
 | `configs/base.yaml` | All settings |
-| `registry/` | Saved model versions with metadata and file hashes |
+| `registry/` | Saved model versions with metadata and file hashes; the app uses `registry/logreg-final-v1` |
 | `reports/` | Results tables and the final test |
 | `test_*.py` | Tests |
 | `environment.yml`, `requirements*.txt`, `pyproject.toml` | Environment, pinned packages, ruff and pytest settings |
@@ -175,5 +201,6 @@ Anutio data, internal documents or credentials are in this repository or the Spa
 ## AI assistance
 
 OpenAI Codex helped draft the data loader, rules, tests and handoff. Claude (Anthropic)
-helped suggest datasets and draft `app.py`, `test_app.py` and this README. Each owner
+helped suggest datasets, draft `app.py`, `test_app.py` and this README, plan the Hugging Face
+Space, and check that the saved models load in the app. Each owner
 reviewed their part and can explain it.
