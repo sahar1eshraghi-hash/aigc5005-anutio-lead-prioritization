@@ -215,3 +215,17 @@ def test_missing_sklearn_model_gives_clear_message(tmp_path):
 )
 def test_demo_note_only_for_synthetic_models(label, has_note):
     assert bool(model_note(label)) == has_note
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_final_model_scores_the_example_with_no_demo_note():
+    scorer, label = load_scorer("sklearn", str(ROOT / "registry" / "logreg-final-v1"))
+    chance = scorer(date(2018, 2, 1), "social", GOOD_PAGE)
+    assert 0 <= chance <= 1
+    assert label == "logreg-final-v1 (scikit-learn)"
+    assert model_note(label) == ""
+
+
+def test_default_settings_load_the_final_model():
+    settings = load_settings(environ={})
+    assert (settings.model_kind, settings.model_version) == ("sklearn", "registry/logreg-final-v1")
