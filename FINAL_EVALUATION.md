@@ -1,5 +1,3 @@
-
-
 # Final Evaluation Preparation
 
 ## Purpose
@@ -142,29 +140,9 @@ The final success criterion must be assessed using actual
 
 reserved test results after team authorization.
 
-## Model Selection Status
+## Frozen selection
 
-The MODEL_SELECTION.md document provides a template for
-
-recording the final selection decision.
-
-The following items remain pending:
-
-- Logistic regression practice comparison.
-
-- Shallow decision tree practice comparison.
-
-- Confirmation of evaluation conventions.
-
-- Final candidate selection.
-
-- Strongest simple rule selection.
-
-- Model configuration and implementation freeze.
-
-- Team approval.
-
-The preparation template does not authorize final testing.
+The team approved logistic regression and the landing-page rule in [MODEL_SELECTION.md](MODEL_SELECTION.md) before May evaluation. That record remains unchanged.
 
 ## Automated Verification
 
@@ -196,7 +174,7 @@ The tests cover:
 
 - Rejection of unexpected population counts.
 
-## Verified Test Results
+## Historical preparation test results
 
 | Verification | Result |
 
@@ -250,9 +228,7 @@ The preparation module does not report or evaluate those
 
 reserved outcomes. Scoring callbacks receive outcome-free records, but physical isolation of labels at the dataset loader level has not been implemented.
 
-The current module does not implement the authorized
-
-one-time final evaluation mechanism.
+The separate `run_final_evaluation.py` implements the authorized one-time evaluation with an exclusive external lock and refusal to overwrite existing results.
 
 The reserved population is checked by count, uniqueness
 
@@ -264,17 +240,32 @@ The historical evaluation measures retrospective capture
 
 of recorded signups rather than causal conversion gains.
 
-## Final Evaluation Status
+## Final evaluation status: completed once
 
-NOT EXECUTED
+| Metric | Logistic regression | Landing-page rule |
+|---|---:|---:|
+| Incoming leads | 1303 | 1303 |
+| Review slots | 260 | 260 |
+| Available signups | 92 | 92 |
+| Captured signups | 43 | 35 |
+| Precision | 0.1654 | 0.1346 |
+| Recall | 0.4674 | 0.3804 |
+| Lift | 2.3423 | 1.9066 |
+| Signups per 100 | 3.3001 | 2.6861 |
 
-No final model has been selected or trained by the
+Improvement: 8 captures, 0.6140 per 100, or 22.86% relative to the rule. The required improvement was 27 captures; the target was not met. These are retrospective captures, not causal conversion gains.
 
-preparation module.
+- Results: [reports/final.json](reports/final.json)
+- Model: `registry/logreg-final-v1/model.pkl`
+- Metadata: `registry/logreg-final-v1/model.metadata.json`
+- Selection commit: `61648a3f9e4d2c535a71670114ff50c7a51749d8`
+- Runner commit: `d616fdf0e62f95bed8fff33637a36ffe39594fec`
+- Published results commit: `c9704cee8abce8ab852d2b9ad49eaf57108ef09d`
+- Model SHA-256: `4c391ce7666bb2dc83219e5e3fbc5b27a81471baba30077bb1eda47523cb8487`
 
-No May performance results have been produced by the
+The original execution used Python 3.11.18 and scikit-learn 1.9.1. The approved logistic regression uses max_iter=1000 and random_state=42, with categorical one-hot encoding and numeric month and weekday. The rule uses a minimum of 20 historical observations per group and overall-rate fallback. Full provenance is in final.json and the frozen selection record. The exact execution timestamp was not recorded in final.json.
 
-preparation module.
+Do not rerun May or delete the execution lock. Reproduction should verify the preserved results and train only on eligible historical data, without evaluating May outcomes again. All three original artifacts were compared byte-for-byte against external backups after March reporting. The integrated repository subsequently passed 279 tests, 10 subtests and Ruff.
 
 ## Contributor
 

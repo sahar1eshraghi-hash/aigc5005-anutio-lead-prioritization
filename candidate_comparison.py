@@ -7,6 +7,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.tree import DecisionTreeClassifier
 
 from baselines import (
     BASELINE_NAMES,
@@ -23,6 +30,7 @@ from evaluation import (
     additional_signups_per_100,
     evaluate_scores,
 )
+from logreg_model import fit_and_save_logreg, score_one_lead
 from olist_checkpoint import WINDOW_DAYS, load_leads
 from practice_splits import (
     FINAL_TEST_START,
@@ -116,6 +124,59 @@ def pytorch_scores(
     scoring = [replace(row, signup_30d=0) for row in split.scoring]
 
     return model.score_many(scoring)
+
+
+FEATURE_COLUMNS = ["origin", "landing_page_id", "contact_month", "contact_dayofweek"]
+
+
+def logistic_scores(split: PracticeSplit) -> dict[str, float]:
+    """Reuse Joe's production model with a fresh, fold-specific artifact."""
+    validate_practice_fold(split)
+    with TemporaryDirectory() as folder:
+        artifact = fit_and_save_logreg(
+            list(split.training),
+            output_path=Path(folder) / "logreg.pkl",
+            cutoff_date=split.start,
+        )
+        if artifact.cutoff_date != split.start.isoformat():
+            raise ValueError("Logistic regression training date differs")
+        return {
+            row.mql_id: float(
+                score_one_lead(
+                    row.origin,
+                    row.landing_page_id,
+                    row.first_contact_date,
+                    artifact=artifact,
+                )["signup_30d_probability"]
+            )
+            for row in split.scoring
+        }
+
+
+def intake_features(rows) -> pd.DataFrame:
+    """Construct the exact tree features without reading outcome labels."""
+    return pd.DataFrame(
+        [
+            {
+                "origin": (row.origin or "missing").strip() or "missing",
+                "landing_page_id": (row.landing_page_id or "missing").strip() or "missing",
+                "contact_month": row.first_contact_date.month,
+                "contact_dayofweek": row.first_contact_date.weekday(),
+            }
+            for row in rows
+        ],
+        columns=FEATURE_COLUMNS,
+    )
+
+
+def tree_scores(split: PracticeSplit) -> dict[str, float]:
+    """Reproduce Joe's depth-three tree with fresh training per fold."""
+    validate_practice_fold(split)
+    prep = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), FEATURE_COLUMNS)])
+    model = Pipeline([("prep", prep), ("clf", DecisionTreeClassifier(max_depth=3, random_state=42))])
+    model.fit(intake_features(split.training), [row.signup_30d for row in split.training])
+    probabilities = model.predict_proba(intake_features(split.scoring))[:, 1]
+    return {row.mql_id: float(p) for row, p in zip(split.scoring, probabilities, strict=True)}
 
 
 def evaluate_candidate(
@@ -263,6 +324,8 @@ def main() -> None:
     splits = build_practice_splits(rows)
 
     candidates = {
+        "logreg": logistic_scores,
+        "tree_d3": tree_scores,
         "pytorch": lambda split: pytorch_scores(
             split,
             config,
@@ -297,10 +360,6 @@ def main() -> None:
         status = "YES" if summary["meets_practice_target"] else "NO"
 
         print(f"{summary['model']:<15} gain={summary['gain_per_100']:+.4f} target_met={status}")
-
-    print("\nPending candidate models:")
-    print("- Logistic regression")
-    print("- Decision tree")
 
     print("\nNo final model has been selected.")
     print("May final-test performance has not been evaluated.")

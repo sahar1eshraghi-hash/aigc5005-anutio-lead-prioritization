@@ -1,293 +1,54 @@
-
-
 # Shared Candidate Model Comparison
 
-## Purpose
+## Protocol
 
-This module compares candidate machine learning models
-
-against reproducible historical baselines using identical
-
-chronological practice populations and review capacity.
-
-The comparison supports the Anutio lead prioritization
-
-project's model selection process.
+Four chronological March 2018 folds use only historical outcomes whose 30-day windows ended strictly before each fold starts. Scoring outcomes are masked for candidate callbacks. All methods use identical chronological batches, 20 review slots per 100 leads, floor rounding for partial batches and ascending lead ID for score ties. March outcomes mature before May 1. No May performance is evaluated by the practice reporting command.
 
 ## Reproduction
 
-Activate the shared aigc5005-leads environment and run:
-
 ```bash
-
-python -B candidate_comparison.py "/path/to/olist/data"
-
+python -B practice_reporting.py "/path/to/olist/data"
 ```
 
-The command uses the shared settings in configs/base.yaml.
+Outputs: `reports/results.csv` (30 records), `reports/fold_summary.csv` (6 records), and `reports/run_log.csv` (24 records). The log describes the latest complete reporting run, not every historical experiment. The committed run identifies source commit `6c8e0049fbd793fbaeb9980369dfe878b4516394`; the later lint-only correction does not alter calculations.
 
-No final May performance evaluation is performed.
+## Methods
 
-## Evaluation Protocol
+Random uses seeds 5005–5008; source and landing-page rules use historical rates with minimum group size 20 and overall-rate fallback. Logistic regression reuses Joe's production scorer (max_iter=1000, random_state=42, categorical origin/page, numeric month/weekday, scores rounded to six decimals). The tree uses depth 3, random_state=42 and one-hot encoding of all four features. PyTorch uses Sonam's model: seed 5005, minimum page observations 20, embedding dimension 4, hidden size 8, 300 epochs, learning rate 0.01 and weight decay 0.001. Each candidate is trained independently per fold.
 
-All candidates use the four chronological March practice
+## Populations and captures
 
-folds defined in practice_splits.py.
+| Fold | Training | Incoming | Reviews | Available | Random | Source | Page | Logistic | Tree | PyTorch |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Mar 1–7 | 3036 | 250 | 50 | 23 | 4 | 6 | 9 | 8 | 8 | 8 |
+| Mar 8–14 | 3306 | 298 | 59 | 27 | 4 | 8 | 9 | 13 | 2 | 12 |
+| Mar 15–21 | 3562 | 265 | 53 | 31 | 5 | 8 | 10 | 9 | 6 | 9 |
+| Mar 22–31 | 3788 | 360 | 72 | 33 | 8 | 12 | 10 | 16 | 7 | 14 |
+| Pooled | Not additive | 1173 | 234 | 114 | 21 | 34 | 38 | 46 | 23 | 43 |
 
-The shared evaluator enforces:
+Training fingerprints are recorded in `reports/run_log.csv`.
 
-- Identical incoming lead populations.
+## Pooled metrics and fold spread
 
-- Identical chronological batch boundaries.
+| Method | Precision | Recall | Lift | Pooled rate | Gain vs page | Fold mean | Sample SD | Min | Max |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Random | .0897 | .1842 | .9234 | 1.7903 | -1.4493 | 1.7628 | .3785 | 1.3423 | 2.2222 |
+| Source | .1453 | .2982 | 1.4951 | 2.8986 | -.3410 | 2.8592 | .4048 | 2.4000 | 3.3333 |
+| Landing page | .1624 | .3333 | 1.6709 | 3.2396 | 0 | 3.2929 | .4709 | 2.7778 | 3.7736 |
+| Logistic | .1966 | .4035 | 2.0227 | 3.9216 | .6820 | 3.8508 | .6440 | 3.2000 | 4.4444 |
+| Tree | .0983 | .2018 | 1.0114 | 1.9608 | -1.2788 | 2.0199 | 1.0452 | .6711 | 3.2000 |
+| PyTorch | .1838 | .3772 | 1.8908 | 3.6658 | .4263 | 3.6280 | .3933 | 3.2000 | 4.0268 |
 
-- Twenty review slots per complete batch of 100 leads.
+Rates and gains are captures per 100 incoming leads. Pooled rates use pooled counts; fold means and sample standard deviations weight each of the four folds equally. Spread is descriptive, not a confidence interval.
 
-- Proportionally reduced partial-batch capacity, rounded down.
+## Interpretation and selection
 
-- Descending score ranking.
+Landing page is the strongest simple rule. Logistic regression captures eight more signups (+21.05%, +0.6820 per 100), wins against the rule in two of four folds, and beats or ties PyTorch in all four. PyTorch has lower fold variability than logistic regression. No method meets the practice target of 24 additional captures (62 total). The team froze logistic regression and landing page before May; see [MODEL_SELECTION.md](MODEL_SELECTION.md). The subsequent one-time May evaluation is documented separately in [FINAL_EVALUATION.md](FINAL_EVALUATION.md).
 
-- Ascending lead ID as the deterministic ranking tie-breaker.
+## Verification and limitations
 
-- Pooled aggregate performance metrics.
+All six capture counts reproduced in the Windows Conda environment; 279 tests and 10 subtests passed, and Ruff passed after a lint-only correction. Cross-platform bitwise reproducibility is not established. Four folds provide limited evidence of stability; retrospective capture does not establish causal conversion improvement. Raw data and individual lead IDs are not exported by the reporting module.
 
-The team has approved rounding partial-batch review capacity down.
+## Contributors and AI assistance
 
-## Leakage Prevention
-
-Candidate training receives only historical leads whose
-
-complete 30-day outcome windows ended before the scoring
-
-period begins.
-
-The candidate framework validates:
-
-- Chronological training and scoring boundaries.
-
-- Historical outcome maturity.
-
-- Non-overlapping training and scoring populations.
-
-- Unique lead identifiers.
-
-- Both outcome classes in training.
-
-- Compatibility with the shared evaluation configuration.
-
-- Complete and finite candidate scores.
-
-True scoring outcomes are masked before candidate scoring
-
-functions receive the practice split.
-
-Original scoring outcomes are retained separately for
-
-evaluation.
-
-Masking reduces direct outcome leakage risk but is not a
-
-substitute for reviewing candidate implementations.
-
-Practice outcomes must also mature before May 1, 2018.
-
-## PyTorch Integration
-
-The comparison reuses Sonam's existing PyTorch model.
-
-The model is retrained independently for each chronological
-
-practice fold using the eligible historical training rows.
-
-The integration uses the existing train and score_many
-
-interfaces without modifying the model architecture or
-
-training hyperparameters.
-
-The original model's temporary ranking function is bypassed
-
-in favor of the shared evaluation framework.
-
-## PyTorch Configuration
-
-- Random seed: 5005
-
-- Minimum landing-page observations: 20
-
-- Embedding dimension: 4
-
-- Hidden layer size: 8
-
-- Training epochs: 300
-
-- Learning rate: 0.01
-
-- Weight decay: 0.001
-
-The automated training smoke tests use two epochs to reduce
-
-test execution time. Actual practice comparisons use 300.
-
-## Training Fingerprints
-
-All four training fingerprints match the original shared
-
-practice split fingerprints.
-
-### March fold 1
-
-Training rows: 3036
-
-SHA-256:
-
-8eabf741dda443013e11d2a3b4a576fe46ae0dec4e9f3e458f5c13c36cd0d272
-
-### March fold 2
-
-Training rows: 3306
-
-SHA-256:
-
-216d5e56151099fc82ec68a47e6ea003ae637876d1459997b4d00c449e4ca3a5
-
-### March fold 3
-
-Training rows: 3562
-
-SHA-256:
-
-5bd35230032ed65d876a4c99f8742717c1b2fab02ff1196b969e2868c356da99
-
-### March fold 4
-
-Training rows: 3788
-
-SHA-256:
-
-f704f17d1dbc0141a819a6cb03627921c748e011ae64676117e46f51452dfcdb
-
-## Captured Signups by Practice Fold
-
-| Fold | Random | Source | Landing page | PyTorch |
-
-|---|---:|---:|---:|---:|
-
-| March 1-7 | 4 | 6 | 9 | 8 |
-
-| March 8-14 | 4 | 8 | 9 | 12 |
-
-| March 15-21 | 5 | 8 | 10 | 9 |
-
-| March 22-31 | 8 | 12 | 10 | 14 |
-
-| Total | 21 | 34 | 38 | 43 |
-
-## Aggregated Practice Results
-
-| Metric | Random | Source | Landing page | PyTorch |
-
-|---|---:|---:|---:|---:|
-
-| Incoming leads | 1173 | 1173 | 1173 | 1173 |
-
-| Review slots | 234 | 234 | 234 | 234 |
-
-| Available signups | 114 | 114 | 114 | 114 |
-
-| Captured signups | 21 | 34 | 38 | 43 |
-
-| Precision | 0.0897 | 0.1453 | 0.1624 | 0.1838 |
-
-| Recall | 0.1842 | 0.2982 | 0.3333 | 0.3772 |
-
-| Lift | 0.9234 | 1.4951 | 1.6709 | 1.8908 |
-
-| Signups per 100 | 1.7903 | 2.8986 | 3.2396 | 3.6658 |
-
-| Gain over strongest rule | -1.4493 | -0.3410 | 0.0000 | 0.4263 |
-
-## Interpretation
-
-Landing page is currently the strongest simple rule.
-
-PyTorch captures five additional recorded signups relative
-
-to landing page, representing a 13.16 percent relative
-
-increase in captured signups.
-
-The absolute improvement is 0.4263 additional recorded
-
-signups per 100 incoming leads.
-
-This is below the project success target of at least two
-
-additional recorded signups per 100 incoming leads.
-
-PyTorch outperforms landing page in two of the four folds.
-
-The results demonstrate retrospective ranking performance
-
-rather than a causal increase in customer signups.
-
-## Verification
-
-- Candidate comparison tests: 42 passed.
-
-- Complete repository: 187 tests passed.
-
-- Additional subtests: 10 passed.
-
-- Complete repository Ruff checks passed.
-
-- All four training fingerprints matched.
-
-- Two independent real-data executions produced
-
-  byte-for-byte identical reported output.
-
-Reproducibility was verified in the contributor's current
-
-Windows Conda environment. Cross-platform bitwise model
-
-reproducibility has not been established.
-
-## Remaining Candidates
-
-The following candidate comparisons remain pending:
-
-- Logistic regression.
-
-- Shallow decision tree.
-
-The framework supports additional candidate scoring
-
-functions without changing the shared evaluation protocol.
-
-## Selection Status
-
-No final model has been selected.
-
-The current practice results are provisional until all
-
-required candidates have been compared and the team has
-
-confirmed the evaluation conventions.
-
-May final-test performance has not been evaluated.
-
-## Contributors
-
-Shared candidate evaluation integration, testing and
-
-documentation: Vedant Sharma.
-
-PyTorch model implementation: Sonam.
-
-Generative AI assistance: ChatGPT assisted with integration
-
-code, automated test design and documentation. The
-
-contributor executed the verification commands and
-
-reviewed the reported results.
+Vedant Sharma: shared evaluation, integration, reporting, testing and documentation. Joe: logistic regression and tree. Sonam: PyTorch. Sahar: data loader and historical rules. ChatGPT assisted Vedant with code, tests, debugging, Git commands and documentation; Vedant executed the checks and reviewed the results.

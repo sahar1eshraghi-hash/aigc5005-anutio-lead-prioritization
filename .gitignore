@@ -1,3 +1,4 @@
+
 .env
 __pycache__/
 .pytest_cache/
@@ -8,3 +9,7 @@ __pycache__/
 data/
 olist_*.csv
 *labelled*.csv
+
+# Generated reproduction runs are local artifacts.
+# Preserve the official final model and PyTorch registry versions.
+registry/logreg-reproduction-*/
