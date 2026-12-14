@@ -21,7 +21,7 @@ hold at least two more recorded 30-day signups than the best simple rule? We tes
 public Olist marketing-funnel data, used as a stand-in for Anutio's own leads.
 
 - **Live app (Hugging Face Space):** https://huggingface.co/spaces/bibhashdas/anutio-lead-prioritization
-- **Demonstration video:** VIDEO-LINK
+- **Demonstration video:** [Watch the five-person team demo (8:33)](https://drive.google.com/file/d/1qMXHPaQi1CqcZIlUQJrpmmRPMBZbRrfL/view?usp=sharing)
 - **Documents:** [SCOPE.md](SCOPE.md) · [DATA.md](DATA.md) · [REPORT.md](REPORT.md) · [HANDOFF.md](HANDOFF.md)
 
 ## Team
