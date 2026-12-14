@@ -100,8 +100,8 @@ python -B final_evaluation.py ~/Downloads/Olist-AIGC5005
 # g. PyTorch model for the May decision; learns only from leads whose 30 days ended before May 1 (Sonam)
 python -B pytorch_model.py ~/Downloads/Olist-AIGC5005 --final-model --save registry/pytorch-may-decision
 
-# h. Decision tree on the March folds; reads ~/Downloads/Olist-AIGC5005 (Joe)
-python -B tree_march_benchmark.py
+# h. Compare all six methods on the March folds with the same 20-per-100 review limit
+python -B practice_reporting.py ~/Downloads/Olist-AIGC5005
 ```
 
 More detail: [BASELINES.md](BASELINES.md), [CANDIDATE_COMPARISON.md](CANDIDATE_COMPARISON.md),
